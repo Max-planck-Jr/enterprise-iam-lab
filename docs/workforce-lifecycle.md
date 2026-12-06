@@ -1,0 +1,61 @@
+# Workforce lifecycle
+
+[Project overview](../README.md) · [Architecture](architecture.md) · [Roadmap](roadmap.md)
+
+## Joiner and Finance Reporting approval
+
+HR records employment facts in OrangeHRM. The role owner authorizes access through a standing policy or a decision on an individual request. The workflow below shows a newly hired Finance Analyst whose start date has arrived.
+
+```mermaid
+sequenceDiagram
+    participant H as OrangeHRM
+    participant M as midPoint
+    participant R as Finance role owner
+    participant O as Okta Workforce
+    participant A as NovaBank apps
+
+    H->>M: Supply employee ID, job code, manager, and start date
+    M->>M: Correlate identity and verify eligibility
+    M->>O: Provision account and baseline portal group
+    O-->>A: Make employee portal access available
+    M->>R: Request Finance Reporting approval
+    alt Approved and policy checks pass
+        R-->>M: Record approval
+        M->>O: Assign Finance Reporting group
+        O-->>A: Expose entitlement to Finance app
+    else Request denied
+        R-->>M: Record denial
+    else Request pending
+        M->>M: Keep request open and withhold Finance entitlement
+    end
+```
+
+The employee portal is approved once through a standing policy. The Finance role owner approves each Finance Reporting request in the first demo. The app enforces the resulting entitlement. A provisioning failure after approval stays open for retry or investigation until the target state is verified.
+
+## Mover and segregation of duties
+
+```mermaid
+flowchart TD
+    H["Effective HR transfer"] --> M["Recalculate access and remove obsolete roles"]
+    M --> T{"Conflicting target access removed?"}
+    T -->|No| B["Hold new grant and investigate"]
+    T -->|Yes| P{"New entitlement approved?"}
+    P -->|Pending| W["Wait for decision"]
+    P -->|Denied| D["Close request"]
+    P -->|Approved| G["Grant new entitlement and verify"]
+```
+
+For a move from Payment Creator to Payment Approver, the new entitlement requires both role-owner approval and confirmation that conflicting access was removed downstream. Approval and removal may proceed independently. A temporary handover exception requires justification, an owner, an expiry date, and a segregation-of-duties check.
+
+## Leaver and revocation
+
+On the effective departure event, midPoint initiates account disablement and managed entitlement removal. Revoke active sessions where supported and reconcile each target against the expected result. Record failed targets for retry or operator follow-up. Any reactivation or continued access is handled as a separate access decision.
+
+## Demo evidence
+
+| Scenario | Expected evidence |
+| --- | --- |
+| Joiner pending | Active baseline access, an open approval case, and denied access to Finance Reporting |
+| Joiner approved | Role-owner decision, target entitlement assignment, and successful report access |
+| Mover removal failure | Old entitlement still present in the target, new entitlement withheld, and a failure visible to the operator |
+| Leaver | Effective departure, disablement and entitlement removal results per target, and session revocation results where supported |

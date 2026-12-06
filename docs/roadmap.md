@@ -1,0 +1,22 @@
+# Implementation roadmap
+
+[Project overview](../README.md) · [Architecture](architecture.md) · [Workforce lifecycle](workforce-lifecycle.md)
+
+| Phase | Deliverable | Acceptance criteria |
+| --- | --- | --- |
+| 1. Foundation | Git repository, architecture, lifecycle diagrams, local setup checks | Markdown links resolve, Mermaid source is reviewable, and local host and remote readiness are recorded |
+| 2. HR and governance foundation | OrangeHRM and midPoint with separate databases on local Docker Compose, using synthetic NovaBank identities | Both services start and retain data after restart. A test employee imports once, correlates on a stable employee ID, and imports again without creating a duplicate. |
+| 3. First governed lifecycle | Okta integration, employee portal, and Finance Reporting approval | An eligible joiner gets the portal. Finance Reporting is denied before approval and available after it. A leaver loses managed access with evidence of the target outcome. |
+| 4. Directory and app expansion | AD, Entra ID, downstream SSO and provisioning, mover handling, access reviews, and segregation of duties | An approved mover receives the new role after conflicting access is removed. Reconciliation detects drift. A completed certification records an owner decision and verifies resulting removals. |
+| 5. Privileged access and monitoring | JumpServer, OpenBao, Wazuh, and recovery exercises | A controlled session produces audit evidence. A scoped credential action is traceable. An interrupted provisioning run recovers without duplicate or unintended grants. |
+| 6. Non-human identities | ISPM discovery and remediation with AI-agent delegation where supported | A supported identity is discovered, assigned an owner, assessed, remediated, and reassessed. A delegated agent demo requires tenant validation of XAA and the relevant discovery sources. |
+
+## Phase 1 readiness
+
+- **Local workstation.** Check Docker Engine and Compose with `docker version` and `docker compose version`. The client and Docker server must both respond before the container deployment is verified.
+- **Windows integration host.** Confirm a Windows Server VM can be created on an isolated lab network before starting the AD and IIS milestone.
+- **Network.** Keep internal databases on a Compose network. Start with host-only service bindings and introduce VM or cloud reachability only for the flows that require it.
+- **Source control.** Commit synthetic fixtures and placeholder configuration. Keep environment files, private keys, and local credentials out of Git.
+- **Cloud tenants.** Use the dedicated Okta and Entra lab tenants for integration testing and track which capabilities have been verified there.
+
+The first Compose milestone includes OrangeHRM, MariaDB, midPoint, and PostgreSQL. Pin the service versions when the deployment is added and document the commands, ports, and health checks against that configuration.
