@@ -1,0 +1,145 @@
+"""Preview or stage one governed midPoint identity in the NovaBank Okta demo org."""
+
+import argparse
+import base64
+import getpass
+import json
+import os
+import re
+import sys
+from urllib.parse import quote, urlencode, urlsplit
+
+from finance_requests import FINANCE_OID, as_list, local_name
+from import_employee import ApiError, ImportError, call, find_user, local_settings
+
+BASELINE_OID = "db6c4769-ad49-4078-af88-aad583408936"
+BASELINE_GROUP = "NOVABANK-WORKFORCE-BASELINE"
+FINANCE_GROUP = "NOVABANK-FINANCE-REPORTING"
+
+
+def okta_origin(url):
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.netloc != parsed.hostname
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+        raise ImportError("Use the HTTPS origin of your Okta demo org.")
+    return f"https://{parsed.hostname}"
+
+
+def person_profile(person, key):
+    if not person or (person.get("activation") or {}).get("effectiveStatus") != "enabled":
+        return None, False
+    roles = {
+        ref.get("oid") for ref in as_list(person.get("roleMembershipRef"))
+        if local_name(ref.get("relation", "default")) == "default"
+    }
+    if BASELINE_OID not in roles:
+        return None, False
+    first, last, email = (person.get(field) for field in ("givenName", "familyName", "emailAddress"))
+    first = first.get("orig") if isinstance(first, dict) else first
+    last = last.get("orig") if isinstance(last, dict) else last
+    if not all(isinstance(value, str) and value.strip() for value in (first, last, email)):
+        raise ImportError("Sync the user's given name, family name, and work email first.")
+    email = email.strip()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise ImportError("The user's work email is not a valid login.")
+    return {"firstName": first.strip(), "lastName": last.strip(), "email": email,
+            "login": email, "employeeNumber": key}, FINANCE_OID in roles
+
+
+def find_okta_user(api, auth, profile):
+    employee_number = json.dumps(profile["employeeNumber"])
+    query = urlencode({"search": f"profile.employeeNumber eq {employee_number}", "limit": 2})
+    matches = call("GET", f"{api}/users?{query}", authorization=auth)
+    if not isinstance(matches, list) or len(matches) > 1:
+        raise ImportError("Unexpected Okta correlation results. Review the employee number.")
+    login = quote(profile["login"], safe="")
+    try:
+        by_login = call("GET", f"{api}/users/{login}", authorization=auth)
+    except ApiError as error:
+        if error.status != 404:
+            raise
+        by_login = None
+    if matches and (not by_login or matches[0]["id"] != by_login["id"]):
+        raise ImportError("The employee number is associated with a different login in Okta.")
+    if by_login and by_login.get("profile", {}).get("employeeNumber") != profile["employeeNumber"]:
+        raise ImportError("The Okta login already belongs to a different or unmanaged identity.")
+    return by_login
+
+
+def provision(api, auth, profile, finance, baseline_group, finance_group, apply):
+    for group_id, name in ((baseline_group, BASELINE_GROUP), (finance_group, FINANCE_GROUP)):
+        group = call("GET", f"{api}/groups/{group_id}", authorization=auth)
+        if group.get("type") != "OKTA_GROUP" or group.get("profile", {}).get("name") != name:
+            raise ImportError(f"The configured group ID is not the expected Okta group {name}.")
+
+    key = profile["employeeNumber"]
+    user = find_okta_user(api, auth, profile)
+    if not user:
+        print(f"{'CREATE_STAGED' if apply else 'WOULD_STAGE'} {key}", flush=True)
+        if not apply:
+            print("WOULD_ADD " + BASELINE_GROUP)
+            if finance:
+                print("WOULD_ADD " + FINANCE_GROUP)
+            return
+        user = call("POST", f"{api}/users?activate=false", authorization=auth, payload={"profile": profile})
+        if user.get("status") != "STAGED" or user.get("profile", {}).get("employeeNumber") != key:
+            raise ImportError("Okta did not return the expected staged user. Review the account.")
+    if user.get("status") not in {"STAGED", "ACTIVE"}:
+        raise ImportError("Okta user is outside the supported STAGED or ACTIVE lifecycle states.")
+    user_id = quote(user["id"], safe="")
+    groups = call("GET", f"{api}/users/{user_id}/groups", authorization=auth)
+    membership_ids = {group["id"] for group in groups}
+    if not finance and finance_group in membership_ids:
+        raise ImportError("Okta Finance membership exists without a Finance entitlement in midPoint. Review the drift.")
+    desired = [(baseline_group, BASELINE_GROUP)]
+    if finance:
+        desired.append((finance_group, FINANCE_GROUP))
+    for group_id, name in desired:
+        if group_id in membership_ids:
+            print(f"ALREADY_MEMBER {name}")
+        elif apply:
+            call("PUT", f"{api}/groups/{group_id}/users/{user_id}", authorization=auth, expected=(204,))
+            print(f"ADDED {name}")
+        else:
+            print(f"WOULD_ADD {name}")
+    if apply:
+        final = call("GET", f"{api}/users/{user_id}/groups", authorization=auth)
+        if not {group_id for group_id, _ in desired} <= {group["id"] for group in final}:
+            raise ImportError("Okta group membership is still unconfirmed. Verify or retry the same employee.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--employee", type=int, required=True, help="OrangeHRM internal employee number")
+    parser.add_argument("--okta-org", required=True, help="HTTPS origin of the Okta demo org")
+    parser.add_argument("--baseline-group", required=True, help="NOVABANK-WORKFORCE-BASELINE group ID")
+    parser.add_argument("--finance-group", required=True, help="NOVABANK-FINANCE-REPORTING group ID")
+    parser.add_argument("--midpoint-user", default="okta-export.service")
+    parser.add_argument("--apply", action="store_true", help="Write to Okta. Default is preview.")
+    args = parser.parse_args()
+    if args.employee < 1:
+        parser.error("--employee must be positive")
+    if len({args.baseline_group, args.finance_group}) != 2 or not all(
+        re.fullmatch(r"[A-Za-z0-9]+", group) for group in (args.baseline_group, args.finance_group)
+    ):
+        parser.error("Provide two distinct Okta group IDs")
+    api = okta_origin(args.okta_org) + "/api/v1"
+    _, users_url, _ = local_settings()
+    password = os.environ.get("NOVABANK_OKTA_EXPORT_PASSWORD") or getpass.getpass("midPoint export password: ")
+    mid_auth = "Basic " + base64.b64encode(f"{args.midpoint_user}:{password}".encode()).decode()
+    key = f"orangehrm-local:{args.employee}"
+    profile, finance = person_profile(find_user(users_url, mid_auth, key), key)
+    if profile is None:
+        print(f"NOT_ELIGIBLE {key} (requires an enabled identity and Workforce Baseline)")
+        return
+    token = os.environ.get("NOVABANK_OKTA_ACCESS_TOKEN") or getpass.getpass("Okta OAuth access token: ")
+    if not token.strip():
+        parser.error("Provide an Okta OAuth access token")
+    provision(api, f"Bearer {token.strip()}", profile, finance, args.baseline_group, args.finance_group, args.apply)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ImportError, OSError, ValueError, KeyError) as error:
+        sys.exit(f"Provisioning stopped: {error}")

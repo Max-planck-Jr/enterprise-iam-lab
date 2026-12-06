@@ -12,9 +12,11 @@ on:
       - scripts/sync_employees.py
       - scripts/hr_profile.py
       - scripts/finance_requests.py
+      - scripts/provision_okta.py
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
+      - tests/verify_okta_provisioning.py
       - .github/workflows/compose-smoke.yml
   pull_request:
     paths:
@@ -27,9 +29,11 @@ on:
       - scripts/sync_employees.py
       - scripts/hr_profile.py
       - scripts/finance_requests.py
+      - scripts/provision_okta.py
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
+      - tests/verify_okta_provisioning.py
       - .github/workflows/compose-smoke.yml
   workflow_dispatch:
 
@@ -79,6 +83,13 @@ jobs:
           source .env
           set +a
           python3 tests/verify_hr_sync.py
+
+      - name: Verify the Okta export against live midPoint and a simulated Okta API
+        run: |
+          set -a
+          source .env
+          set +a
+          python3 tests/verify_okta_provisioning.py --midpoint
 
       - name: Recreate containers and verify persistent startup
         run: |

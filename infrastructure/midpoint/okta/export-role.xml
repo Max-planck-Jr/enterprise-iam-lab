@@ -1,0 +1,26 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
+      oid="e141bac6-0dfe-4fd0-b981-772126000d98">
+    <name>novabank-okta-export</name>
+    <displayName>NovaBank Okta Export</displayName>
+    <authorization>
+        <name>okta-export-rest-search</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#searchObjects</action>
+    </authorization>
+    <authorization>
+        <name>okta-export-read-hr-profile</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:"</q:text>
+            </filter>
+        </object>
+        <item>employeeNumber</item>
+        <item>givenName</item>
+        <item>familyName</item>
+        <item>emailAddress</item>
+        <item>activation/effectiveStatus</item>
+        <item>roleMembershipRef</item>
+    </authorization>
+</role>

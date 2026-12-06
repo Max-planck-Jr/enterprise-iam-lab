@@ -15,7 +15,7 @@ python scripts/setup.py
 docker compose up --wait --wait-timeout 600
 ```
 
-Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](http://127.0.0.1:8080/midpoint/) to sign in. The [local installation guide](docs/local-installation.md) has the setup values and verification commands. Okta Workforce and Entra ID accounts are used in later integration milestones.
+Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](http://127.0.0.1:8080/midpoint/) to sign in. The [local installation guide](docs/local-installation.md) has the setup values and verification commands. Use your Okta Workforce demo org for the [governed provisioning walkthrough](docs/okta-provisioning.md). The Entra ID integration is a later milestone.
 
 ## Start here
 
@@ -33,6 +33,6 @@ Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](h
 
 Create a Finance employee in OrangeHRM, import their profile, and enable the midPoint identity after checking the start date. Run the separate Finance request command to find eligible employees by subunit and open their approval cases. The Finance owner reviews each case in midPoint. Approval assigns the midPoint role.
 
-Follow the [joiner walkthrough](docs/joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) for the exact commands. Automatic execution requires scheduling the Finance command separately from the HR intake task. Okta group assignment and application access are part of the planned downstream integration.
+Follow the [joiner walkthrough](docs/joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) for the exact commands. Automatic execution requires scheduling the Finance command separately from the HR intake task. The [Okta provisioning command](docs/okta-provisioning.md) stages one eligible employee and adds the groups backed by granted midPoint roles. Account activation and application access are later milestones.
 
 Use Mermaid code fences in the Markdown source so diagrams render in GitHub and can be reviewed alongside changes to the design.
