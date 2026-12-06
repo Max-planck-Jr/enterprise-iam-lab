@@ -81,6 +81,9 @@ services:
 
   midpoint:
     <<: *midpoint
+    volumes:
+      - midpoint-home:/opt/midpoint/var
+      - ./infrastructure/midpoint/schema/novabank-hr.xsd:/opt/midpoint/var/schema/novabank-hr.xsd:ro
     environment:
       <<: *midpoint-repository
       MP_SET_midpoint_administrator_initialPassword: ${MIDPOINT_ADMIN_PASSWORD:?Run python scripts/setup.py}

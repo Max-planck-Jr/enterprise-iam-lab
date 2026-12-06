@@ -1,4 +1,4 @@
-"""Run one paginated, create-only OrangeHRM intake pass."""
+"""Run one paginated OrangeHRM intake pass with optional profile updates."""
 
 import argparse
 import base64
@@ -12,9 +12,11 @@ import tempfile
 from urllib.parse import urlencode
 
 from import_employee import (
-    ApiError, ImportError, call, employee_payload, import_identity, local_settings,
+    ApiError, ImportError, call, employee_payload, find_user, import_identity, local_settings,
     orangehrm_authorize,
 )
+
+from hr_profile import add_profile, employee_profile, patch_profile, profile_changes
 
 DEFAULT_STATE = Path.home() / ".enterprise-iam-lab" / "hr-sync.json"
 
@@ -86,6 +88,32 @@ def employees(orange_url, token, page_size):
             raise ImportError("OrangeHRM pagination ended before its reported employee count.")
 
 
+def sync_profile(users_url, auth, payload, profile, apply):
+    key = payload["employeeNumber"]
+    person = find_user(users_url, auth, key)
+    if not person:
+        add_profile(payload, profile)
+        result = import_identity(users_url, auth, payload, apply)
+        if result.startswith("WOULD_CREATE "):
+            return result
+        person = find_user(users_url, auth, key)
+        if person is None:
+            raise ImportError("Could not verify the new HR profile in midPoint.")
+        if result.startswith("CONFIRMED ") and not profile_changes(person, profile):
+            return result
+    changes = profile_changes(person, profile)
+    if not changes:
+        return f"EXISTS {key} oid={person['oid']}"
+    fields = ",".join(changes)
+    if not apply:
+        return f"WOULD_UPDATE {key} fields={fields}"
+    patch_profile(users_url, auth, person["oid"], changes)
+    updated = find_user(users_url, auth, key)
+    if updated is None or updated["oid"] != person["oid"] or profile_changes(updated, profile):
+        raise ImportError("Could not verify the updated HR profile in midPoint.")
+    return f"UPDATED {key} fields={fields}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE, help="Local credential file")
@@ -97,6 +125,7 @@ def main():
     authorize.add_argument("--callback-port", type=int, default=8765)
     run = commands.add_parser("run", help="Import a single batch")
     run.add_argument("--apply", action="store_true", help="Create identities. Default is preview.")
+    run.add_argument("--profiles", action="store_true", help="Sync HR contact and job fields")
     args = parser.parse_args()
     if not 1 <= args.page_size <= 50:
         parser.error("--page-size must be between 1 and 50")
@@ -135,12 +164,18 @@ def main():
             raise
         token = save_tokens(path, state, response)
         counts = {"CONFIRMED": 0, "EXISTS": 0, "WOULD_CREATE": 0, "SKIP_TERMINATION": 0}
+        if args.profiles:
+            counts.update({"UPDATED": 0, "WOULD_UPDATE": 0})
         for number, record in employees(orange_url, token, args.page_size):
             if record.get("terminationId") is not None:
                 counts["SKIP_TERMINATION"] += 1
                 continue
             payload = employee_payload(record, number)
-            result = import_identity(users_url, auth, payload, args.apply)
+            if args.profiles:
+                profile = employee_profile(orange_url, token, number)
+                result = sync_profile(users_url, auth, payload, profile, args.apply)
+            else:
+                result = import_identity(users_url, auth, payload, args.apply)
             counts[result.split()[0]] += 1
             if not result.startswith("EXISTS "):
                 print(result, flush=True)

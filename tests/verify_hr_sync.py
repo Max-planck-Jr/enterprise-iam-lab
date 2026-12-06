@@ -16,6 +16,7 @@ from urllib.request import Request
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from import_employee import ApiError, HTTP, call, employee_payload, find_identity
+from hr_profile import profile_changes
 
 REST = "http://127.0.0.1:8080/midpoint/ws/rest"
 ROLE = "a9a43640-afd1-4890-9c70-1a294c8312e6"
@@ -55,6 +56,19 @@ class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path)
         params = parse_qs(path.query)
+        if path.path.endswith("/contact-details"):
+            self.send_json(200, {"data": {
+                "workEmail": "employee@example.test", "mobile": "+32470123456", "city": "Leuven",
+            }})
+            return
+        if path.path.endswith("/job-details"):
+            number = int(path.path.split("/")[-2])
+            self.send_json(200, {"data": {
+                "empNumber": number, "subunit": {"id": 5, "name": "Finance"},
+                "location": {"id": 3, "name": "Brussels Office"},
+                "empStatus": {"id": 2, "name": "Full-Time Permanent"},
+            }})
+            return
         if (path.path != "/web/index.php/api/v2/pim/employees"
                 or self.headers.get("Authorization") != f"Bearer token-{self.refresh_count}"
                 or params["sortField"] != ["employee.empNumber"]
@@ -113,15 +127,52 @@ def main():
                 assert run.returncode == 0, run.stderr
                 assert run.stdout.splitlines()[-1] == summary, run.stdout
             assert json.loads(path.read_text(encoding="utf-8"))["refresh_token"] == "refresh-3"
+            existing_oid = find_identity(f"{REST}/users", admin, "orangehrm-local:11")
+            baseline = "db6c4769-ad49-4078-af88-aad583408936"
+            call("PATCH", f"{REST}/users/{existing_oid}", authorization=admin,
+                 payload={"objectModification": {"itemDelta": [
+                     {"modificationType": "replace", "path": "activation/administrativeStatus",
+                      "value": "enabled"},
+                     {"modificationType": "add", "path": "assignment", "value": {
+                         "@type": "c:AssignmentType",
+                         "targetRef": {"oid": baseline, "type": "c:RoleType"},
+                     }},
+                 ]}}, expected=(204,))
+            RECORDS.append({"empNumber": 14, "firstName": "Test", "lastName": "New",
+                            "terminationId": None})
+            for args, summary in (
+                ([], "CONFIRMED=0 EXISTS=0 WOULD_CREATE=1 SKIP_TERMINATION=1 UPDATED=0 WOULD_UPDATE=2"),
+                (["--apply"], "CONFIRMED=1 EXISTS=0 WOULD_CREATE=0 SKIP_TERMINATION=1 UPDATED=2 WOULD_UPDATE=0"),
+                (["--apply"], "CONFIRMED=0 EXISTS=3 WOULD_CREATE=0 SKIP_TERMINATION=1 UPDATED=0 WOULD_UPDATE=0"),
+            ):
+                run = subprocess.run(command + ["--profiles"] + args, env=env, text=True,
+                                     capture_output=True, timeout=90)
+                assert run.returncode == 0, (run.stdout, run.stderr)
+                assert run.stdout.splitlines()[-1] == summary, run.stdout
+            assert json.loads(path.read_text(encoding="utf-8"))["refresh_token"] == "refresh-6"
         finally:
             server.shutdown()
             thread.join()
     oid = find_identity(f"{REST}/users", admin, "orangehrm-local:11")
     user = call("GET", f"{REST}/users/{oid}", authorization=admin)["user"]
-    assert user["activation"]["administrativeStatus"] == "disabled"
-    assert not user.get("assignment") and not user.get("credentials")
+    assert oid == existing_oid and user["activation"]["administrativeStatus"] == "enabled"
+    assignment = user["assignment"]
+    assignments = assignment if isinstance(assignment, list) else [assignment]
+    assert any(item.get("targetRef", {}).get("oid") == baseline for item in assignments)
+    new_oid = find_identity(f"{REST}/users", admin, "orangehrm-local:14")
+    new_user = call("GET", f"{REST}/users/{new_oid}", authorization=admin)["user"]
+    assert new_user["activation"]["administrativeStatus"] == "disabled"
+    assert not new_user.get("assignment") and not new_user.get("credentials")
+    profile = {
+        "emailAddress": "employee@example.test", "telephoneNumber": "+32470123456",
+        "organizationalUnit": "Finance", "extension/hrSubunitId": 5,
+        "extension/hrWorkLocationId": 3, "extension/hrWorkLocation": "Brussels Office",
+        "extension/hrEmploymentStatusId": 2,
+        "extension/hrEmploymentStatus": "Full-Time Permanent", "extension/hrContactCity": "Leuven",
+    }
+    assert not profile_changes(user, profile) and not profile_changes(new_user, profile)
     assert find_identity(f"{REST}/users", service_auth, "outside-scope:11") is None
-    denied("PATCH", f"{REST}/users/{oid}", service_auth, {"objectModification": {
+    denied("PATCH", f"{REST}/users/{new_oid}", service_auth, {"objectModification": {
         "itemDelta": {"modificationType": "replace", "path": "activation/administrativeStatus",
                       "value": "enabled"},
     }})

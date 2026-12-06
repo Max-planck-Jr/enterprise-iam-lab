@@ -149,7 +149,7 @@ def employee_payload(employee, number):
     }
 
 
-def find_identity(users_url, auth, employee_number):
+def find_user(users_url, auth, employee_number):
     body = {"query": {"filter": {"text": f'employeeNumber = "{employee_number}"'}}}
     response = call("POST", f"{users_url}/search", authorization=auth, payload=body)
     container = response.get("object")
@@ -168,7 +168,12 @@ def find_identity(users_url, auth, employee_number):
     oid = match.get("oid")
     if match.get("employeeNumber") != employee_number or not isinstance(oid, str) or not oid:
         raise ImportError("midPoint returned an invalid correlation result.")
-    return oid
+    return match
+
+
+def find_identity(users_url, auth, employee_number):
+    user = find_user(users_url, auth, employee_number)
+    return user["oid"] if user else None
 
 
 def import_identity(users_url, auth, employee, apply):

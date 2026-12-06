@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Single employee import](hr-import.md) · [Joiner policy](joiner-policy.md)
 
-Each run reads current OrangeHRM employees in pages, skips records with termination markers, and correlates by the immutable OrangeHRM employee number. New entries are created disabled in midPoint. Existing identities are preserved, including previously enabled joiners and their role assignments. The operator still verifies the start date and applies the baseline policy. Finance Reporting remains governed by its midPoint approval.
+Each run reads current OrangeHRM employees in pages, skips records with termination markers, and correlates by the immutable OrangeHRM employee number. New entries are created disabled in midPoint. The default intake preserves existing identities. Optional profile synchronization updates designated fields on the existing midPoint record. The operator still verifies the start date and applies the baseline policy. Finance Reporting remains governed by its midPoint approval.
 
 ## Configure the service account
 
@@ -29,6 +29,36 @@ The credential file is `$HOME/.enterprise-iam-lab/hr-sync.json` in the local ope
 3. On **Actions**, select **Start a program**. Use the full path returned by `(Get-Command python).Source` as **Program/script**. Set **Add arguments** to `scripts/sync_employees.py run --apply`, and set **Start in** to the full repository directory.
 4. Save the task and choose **Run** once. Check **Last Run Result** and verify that a newly added synthetic employee appears as disabled in midPoint. To pause the sync, disable the task in Task Scheduler.
 
-The import keeps a single marked HR person identity per employee number. Profile changes, activation, movers, and leaver processing are separate operations. The sync creates no Okta or Entra accounts.
+The import keeps a single marked HR person identity per employee number. Activation, access requests, movers, and leaver processing are separate operations.
 
 [OrangeHRM refresh-token behavior](https://api-starter-orangehrm.readme.io/reference/refreshing-an-access-token)
+
+## Enable profile synchronization
+
+1. Pull the updated repository and recreate the midPoint container to mount the HR schema. The existing named data volumes are reused.
+
+   ```powershell
+   git pull --ff-only
+   docker compose up -d --wait --wait-timeout 600 midpoint
+   ```
+
+2. In midPoint, go to **Configuration → Import object** and reimport [NovaBank HR Intake Service](../infrastructure/midpoint/hr-sync/import-service-role.xml) with **Overwrite** enabled. This updates the existing role with the same OID and preserves its assignment to `hr-sync.service`.
+3. Run a preview and then apply.
+
+   ```powershell
+   python scripts/sync_employees.py run --profiles
+   python scripts/sync_employees.py run --profiles --apply
+   ```
+
+The preview labels changes to existing users as `WOULD_UPDATE`. An apply labels verified updates as `UPDATED`. Output lists field names without printing email addresses or phone numbers. When the source leaves a field empty, the sync preserves its existing value. A repeat with the same source data produces no update.
+
+| OrangeHRM source | midPoint field |
+| --- | --- |
+| Contact Details → Work Email | `emailAddress` |
+| Contact Details → Mobile | `telephoneNumber` |
+| Contact Details → City | `hrContactCity` |
+| Job → Sub Unit | `organizationalUnit`, `hrSubunitId` |
+| Job → Location | `hrWorkLocation`, `hrWorkLocationId` |
+| Job → Employment Status | `hrEmploymentStatus`, `hrEmploymentStatusId` |
+
+Read the custom fields under **Extension** on the user's record. HR Employment Status is a profile value. Activation and memberships are controlled by the joiner policy. After checking your first apply, add `--profiles` to the existing Windows scheduled task arguments to include these fields on future runs.

@@ -1,13 +1,15 @@
 <role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:hr="https://novabank.example/schema/hr"
       xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
       oid="a9a43640-afd1-4890-9c70-1a294c8312e6">
     <name>novabank-hr-intake-service</name>
-    <description>REST-only intake for disabled OrangeHRM identities. No account updates or access grants.</description>
+    <description>REST-only intake with scoped OrangeHRM profile updates.</description>
     <displayName>NovaBank HR Intake Service</displayName>
     <authorization>
         <name>hr-intake-rest</name>
         <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#searchObjects</action>
         <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#addObject</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#modifyObject</action>
     </authorization>
     <authorization>
         <name>hr-intake-correlation</name>
@@ -19,6 +21,15 @@
             </filter>
         </object>
         <item>employeeNumber</item>
+        <item>emailAddress</item>
+        <item>telephoneNumber</item>
+        <item>organizationalUnit</item>
+        <item>extension/hr:hrSubunitId</item>
+        <item>extension/hr:hrWorkLocationId</item>
+        <item>extension/hr:hrWorkLocation</item>
+        <item>extension/hr:hrEmploymentStatusId</item>
+        <item>extension/hr:hrEmploymentStatus</item>
+        <item>extension/hr:hrContactCity</item>
     </authorization>
     <authorization>
         <name>hr-intake-create-request</name>
@@ -36,6 +47,15 @@
         <item>familyName</item>
         <item>fullName</item>
         <item>activation/administrativeStatus</item>
+        <item>emailAddress</item>
+        <item>telephoneNumber</item>
+        <item>organizationalUnit</item>
+        <item>extension/hr:hrSubunitId</item>
+        <item>extension/hr:hrWorkLocationId</item>
+        <item>extension/hr:hrWorkLocation</item>
+        <item>extension/hr:hrEmploymentStatusId</item>
+        <item>extension/hr:hrEmploymentStatus</item>
+        <item>extension/hr:hrContactCity</item>
     </authorization>
     <authorization>
         <name>hr-intake-create-execution</name>
@@ -47,5 +67,24 @@
                 <q:text>employeeNumber startsWith "orangehrm-local:" and activation/administrativeStatus = "disabled"</q:text>
             </filter>
         </object>
+    </authorization>
+    <authorization>
+        <name>hr-profile-update</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:"</q:text>
+            </filter>
+        </object>
+        <item>emailAddress</item>
+        <item>telephoneNumber</item>
+        <item>organizationalUnit</item>
+        <item>extension/hr:hrSubunitId</item>
+        <item>extension/hr:hrWorkLocationId</item>
+        <item>extension/hr:hrWorkLocation</item>
+        <item>extension/hr:hrEmploymentStatusId</item>
+        <item>extension/hr:hrEmploymentStatus</item>
+        <item>extension/hr:hrContactCity</item>
     </authorization>
 </role>

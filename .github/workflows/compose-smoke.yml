@@ -10,6 +10,7 @@ on:
       - scripts/setup.py
       - scripts/import_employee.py
       - scripts/sync_employees.py
+      - scripts/hr_profile.py
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
@@ -23,6 +24,7 @@ on:
       - scripts/setup.py
       - scripts/import_employee.py
       - scripts/sync_employees.py
+      - scripts/hr_profile.py
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
