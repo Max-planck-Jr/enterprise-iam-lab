@@ -33,6 +33,6 @@ flowchart TD
 
 For the demo evidence, capture the baseline assignment, the Finance case while pending, and the final decision and resulting assignment. The XML policy only gates new member assignments. Role removal can proceed without a Finance owner decision.
 
-The scheduled import comes after the joiner behavior is proven. Its job will be to ingest HR changes and hand them to a date-aware activation process. Today the start-date verification and baseline assignment are explicit operator steps, and the Finance approval itself runs in midPoint.
+The [scheduled HR intake](hr-sync.md) can create disabled identities. Start-date verification and baseline assignment are explicit operator steps, and the Finance approval itself runs in midPoint.
 
 [Upstream midPoint policy rules](https://docs.evolveum.com/midpoint/reference/support-4.10/roles-policies/policies/policy-rules/) and [case operations](https://docs.evolveum.com/midpoint/reference/support-4.10/interfaces/rest/endpoints/cases/).

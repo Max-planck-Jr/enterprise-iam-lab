@@ -1,0 +1,51 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
+      oid="a9a43640-afd1-4890-9c70-1a294c8312e6">
+    <name>novabank-hr-intake-service</name>
+    <description>REST-only intake for disabled OrangeHRM identities. No account updates or access grants.</description>
+    <displayName>NovaBank HR Intake Service</displayName>
+    <authorization>
+        <name>hr-intake-rest</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#searchObjects</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#addObject</action>
+    </authorization>
+    <authorization>
+        <name>hr-intake-correlation</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:"</q:text>
+            </filter>
+        </object>
+        <item>employeeNumber</item>
+    </authorization>
+    <authorization>
+        <name>hr-intake-create-request</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#add</action>
+        <phase>request</phase>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:" and activation/administrativeStatus = "disabled"</q:text>
+            </filter>
+        </object>
+        <item>name</item>
+        <item>employeeNumber</item>
+        <item>givenName</item>
+        <item>familyName</item>
+        <item>fullName</item>
+        <item>activation/administrativeStatus</item>
+    </authorization>
+    <authorization>
+        <name>hr-intake-create-execution</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#add</action>
+        <phase>execution</phase>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:" and activation/administrativeStatus = "disabled"</q:text>
+            </filter>
+        </object>
+    </authorization>
+</role>

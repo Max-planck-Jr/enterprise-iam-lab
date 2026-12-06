@@ -20,6 +20,12 @@ class ImportError(RuntimeError):
     """The import could not be completed safely."""
 
 
+class ApiError(ImportError):
+    def __init__(self, method, url, status):
+        self.status = status
+        super().__init__(f"{method} {urlsplit(url).path}: HTTP {status}")
+
+
 class DoNotRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -43,18 +49,18 @@ def call(method, url, *, authorization=None, payload=None, form=None, expected=(
     try:
         with HTTP.open(request, timeout=20) as response:
             if response.status not in expected:
-                raise ImportError(f"{method} {urlsplit(url).path}: HTTP {response.status}")
+                raise ApiError(method, url, response.status)
             if response.status == 200:
                 return json.load(response)
     except HTTPError as error:
         with error:
             if error.code not in expected:
-                raise ImportError(f"{method} {urlsplit(url).path}: HTTP {error.code}") from None
+                raise ApiError(method, url, error.code) from None
     except (TimeoutError, URLError) as error:
         raise ImportError(f"{method} {urlsplit(url).path}: connection failed") from error
 
 
-def orangehrm_token(base_url, client_id, callback_port):
+def orangehrm_authorize(base_url, client_id, callback_port):
     redirect = f"http://127.0.0.1:{callback_port}/callback"
     verifier = secrets.token_urlsafe(48)
     state = secrets.token_urlsafe(32)
@@ -101,13 +107,17 @@ def orangehrm_token(base_url, client_id, callback_port):
         raise ImportError("No matching OrangeHRM OAuth callback arrived within 3 minutes.")
     if "error" in callback:
         raise ImportError("OrangeHRM authorization was declined or failed.")
-    token = call("POST", f"{base_url}/oauth2/token", form={
+    return call("POST", f"{base_url}/oauth2/token", form={
         "grant_type": "authorization_code",
         "client_id": client_id,
         "redirect_uri": redirect,
         "code": callback["code"][0],
         "code_verifier": verifier,
-    }).get("access_token")
+    })
+
+
+def orangehrm_token(base_url, client_id, callback_port):
+    token = orangehrm_authorize(base_url, client_id, callback_port).get("access_token")
     if not isinstance(token, str) or not token:
         raise ImportError("OrangeHRM did not return an access token.")
     return token
@@ -116,7 +126,10 @@ def orangehrm_token(base_url, client_id, callback_port):
 def orangehrm_employee(base_url, token, number):
     response = call("GET", f"{base_url}/api/v2/pim/employees/{number}",
                     authorization=f"Bearer {token}")
-    employee = response.get("data")
+    return employee_payload(response.get("data"), number)
+
+
+def employee_payload(employee, number):
     if not isinstance(employee, dict) or employee.get("empNumber") != number:
         raise ImportError("OrangeHRM returned an unexpected employee record.")
     if "terminationId" not in employee:
@@ -173,6 +186,20 @@ def import_identity(users_url, auth, employee, apply):
     return f"CONFIRMED {key} oid={oid}"
 
 
+
+def local_settings():
+    dotenv = Path(__file__).resolve().parents[1] / ".env"
+    options = dict(
+        line.strip().split("=", 1)
+        for line in dotenv.read_text(encoding="utf-8").splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    ) if dotenv.exists() else {}
+    orange_port = int(os.environ.get("ORANGEHRM_PORT") or options.get("ORANGEHRM_PORT") or 8081)
+    midpoint_port = int(os.environ.get("MIDPOINT_PORT") or options.get("MIDPOINT_PORT") or 8080)
+    orange_url = f"http://127.0.0.1:{orange_port}/web/index.php"
+    users_url = f"http://127.0.0.1:{midpoint_port}/midpoint/ws/rest/users"
+    return orange_url, users_url, options
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--employee", required=True, type=int, help="OrangeHRM internal empNumber")
@@ -192,16 +219,7 @@ def main():
     if not token and not args.client_id:
         parser.error("provide --client-id or set ORANGEHRM_ACCESS_TOKEN")
 
-    dotenv = Path(__file__).resolve().parents[1] / ".env"
-    options = dict(
-        line.strip().split("=", 1)
-        for line in dotenv.read_text(encoding="utf-8").splitlines()
-        if "=" in line and not line.lstrip().startswith("#")
-    ) if dotenv.exists() else {}
-    orange_port = int(os.environ.get("ORANGEHRM_PORT") or options.get("ORANGEHRM_PORT") or 8081)
-    midpoint_port = int(os.environ.get("MIDPOINT_PORT") or options.get("MIDPOINT_PORT") or 8080)
-    orange_url = f"http://127.0.0.1:{orange_port}/web/index.php"
-    users_url = f"http://127.0.0.1:{midpoint_port}/midpoint/ws/rest/users"
+    orange_url, users_url, options = local_settings()
     password = os.environ.get("MIDPOINT_PASSWORD") or options.get("MIDPOINT_ADMIN_PASSWORD")
     if args.prompt_midpoint_password or not password:
         password = getpass.getpass("midPoint password: ")

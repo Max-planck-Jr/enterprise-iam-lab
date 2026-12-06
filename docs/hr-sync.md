@@ -1,0 +1,34 @@
+# Scheduled OrangeHRM intake
+
+[Project overview](../README.md) · [Single employee import](hr-import.md) · [Joiner policy](joiner-policy.md)
+
+Each run reads current OrangeHRM employees in pages, skips records with termination markers, and correlates by the immutable OrangeHRM employee number. New entries are created disabled in midPoint. Existing identities are preserved, including previously enabled joiners and their role assignments. The operator still verifies the start date and applies the baseline policy. Finance Reporting remains governed by its midPoint approval.
+
+## Configure the service account
+
+1. As the midPoint administrator, go to **Configuration → Import object** and import [NovaBank HR Intake Service](../infrastructure/midpoint/hr-sync/import-service-role.xml).
+2. In midPoint, create a local identity named `hr-sync.service` with a unique password. Assign **NovaBank HR Intake Service** as **Member**. This account needs only that role.
+3. Use your existing **NovaBank HR Import** OAuth Client ID from OrangeHRM. The redirect URI remains `http://127.0.0.1:8765/callback`. Authorize with a lab OrangeHRM account that can read the employee population you intend to synchronize.
+
+## Authorize and verify a local batch
+
+```powershell
+python scripts/sync_employees.py authorize --client-id YOUR_CLIENT_ID --midpoint-user hr-sync.service
+python scripts/sync_employees.py run
+python scripts/sync_employees.py run --apply
+```
+
+The authorize command prompts for the midPoint service password and prints the OrangeHRM OAuth URL. Open the URL and choose **Allow Access**. The first run previews what would be created. The apply run creates the disabled identities, and a repeat should count them under `EXISTS`. Add a new synthetic employee in OrangeHRM to verify the next batch before scheduling it.
+
+The credential file is `$HOME/.enterprise-iam-lab/hr-sync.json` in the local operator profile. It holds the service credentials and the current OrangeHRM refresh token. Keep it private to the account running the job. A run replaces the refresh token before calling either system's employee or user endpoints. If OrangeHRM rejects a token or a rotation is interrupted, run the authorize command again. The sync holds an operating-system file lock to prevent overlapping runs that use the same file.
+
+## Schedule on Windows
+
+1. Open **Task Scheduler** and select **Create Task**. Name it **NovaBank HR Intake** and select the same Windows account you used to authorize the sync. On a lab workstation, **Run only when user is logged on** is sufficient while Docker Desktop is running.
+2. On **Triggers**, create a trigger that repeats every **5 minutes**. On **Settings**, choose **Do not start a new instance** if the task is already running.
+3. On **Actions**, select **Start a program**. Use the full path returned by `(Get-Command python).Source` as **Program/script**. Set **Add arguments** to `scripts/sync_employees.py run --apply`, and set **Start in** to the full repository directory.
+4. Save the task and choose **Run** once. Check **Last Run Result** and verify that a newly added synthetic employee appears as disabled in midPoint. To pause the sync, disable the task in Task Scheduler.
+
+The import keeps a single marked HR person identity per employee number. Profile changes, activation, movers, and leaver processing are separate operations. The sync creates no Okta or Entra accounts.
+
+[OrangeHRM refresh-token behavior](https://api-starter-orangehrm.readme.io/reference/refreshing-an-access-token)

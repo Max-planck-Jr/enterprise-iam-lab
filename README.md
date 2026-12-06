@@ -23,6 +23,7 @@ Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](h
 | --- | --- |
 | [Local installation](docs/local-installation.md) | Prerequisites, startup commands, one-time setup, and troubleshooting |
 | [First HR identity import](docs/hr-import.md) | OAuth setup, preview, and stable midPoint correlation |
+| [Scheduled HR intake](docs/hr-sync.md) | Create-only synchronization, service account, and local scheduling |
 | [Joiner policy](docs/joiner-policy.md) | MidPoint baseline and Finance owner approval walkthrough |
 | [Architecture](docs/architecture.md) | Component ownership, deployment boundaries, and labeled integration paths |
 | [Workforce lifecycle](docs/workforce-lifecycle.md) | Joiner approvals, mover access transitions, leaver revocation, and expected audit evidence |

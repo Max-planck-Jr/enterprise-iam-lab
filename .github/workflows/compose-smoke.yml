@@ -9,6 +9,8 @@ on:
       - infrastructure/midpoint/**
       - scripts/setup.py
       - scripts/import_employee.py
+      - scripts/sync_employees.py
+      - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
       - .github/workflows/compose-smoke.yml
@@ -20,6 +22,8 @@ on:
       - infrastructure/midpoint/**
       - scripts/setup.py
       - scripts/import_employee.py
+      - scripts/sync_employees.py
+      - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
       - .github/workflows/compose-smoke.yml
@@ -64,6 +68,13 @@ jobs:
           source .env
           set +a
           python3 tests/verify_joiner_policy.py
+
+      - name: Verify the scheduled HR intake against live midPoint
+        run: |
+          set -a
+          source .env
+          set +a
+          python3 tests/verify_hr_sync.py
 
       - name: Recreate containers and verify persistent startup
         run: |
