@@ -19,4 +19,4 @@
 - **Source control.** Commit synthetic fixtures and placeholder configuration. Keep environment files, private keys, and local credentials out of Git.
 - **Cloud tenants.** Use the dedicated Okta and Entra lab tenants for integration testing and track which capabilities have been verified there.
 
-The Compose deployment pins OrangeHRM, MariaDB, midPoint, and PostgreSQL by image digest. The remaining Phase 2 step is importing a synthetic employee and proving stable correlation on repeated runs.
+The Compose deployment pins OrangeHRM, MariaDB, midPoint, and PostgreSQL by image digest. Use the [HR import guide](hr-import.md) to import a synthetic employee and verify that repeat imports resolve to the same midPoint identity.
