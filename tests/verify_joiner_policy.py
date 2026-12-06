@@ -165,6 +165,23 @@ def verify_automatic_requests(finance, baseline, admin, owner):
         for number in numbers[1:]:
             oid = find_identity(f"{REST}/users", admin, f"orangehrm-local:{number}")
             assert not search_cases(oid, finance, admin)
+        call("POST", f"{REST}/users", authorization=admin, payload={"user": {
+            "name": "hr-orangehrm-local-86", "employeeNumber": "orangehrm-local:86",
+            "activation": {"administrativeStatus": "enabled"},
+        }}, expected=CREATE)
+        numbers += (86,)
+        approved_user = find_identity(f"{REST}/users", admin, "orangehrm-local:86")
+        assert run(True)[-1] == "REQUESTED orangehrm-local:86"
+        assert not assigned(approved_user, finance, admin)
+        approved_case, approved_item = owner_work_item(approved_user, finance, admin)
+        call("POST", f"{REST}/cases/{approved_case}/workItems/{approved_item}/complete", authorization=owner,
+             payload={"output": {"@type": "c:AbstractWorkItemOutputType",
+                                 "outcome": "http://midpoint.evolveum.com/xml/ns/public/model/approval/outcome#approve"}},
+             expected=UPDATE)
+        wait_until(lambda: assigned(approved_user, finance, admin),
+                   "Owner approval did not grant the automated request")
+        assert run(True)[-1] == "ALREADY_ASSIGNED orangehrm-local:86"
+        assert len(search_cases(approved_user, finance, admin)) == 1
         print("Finance automation checks passed, including approval routing, eligibility and duplicate prevention.")
     finally:
         finance_requests.call = call
