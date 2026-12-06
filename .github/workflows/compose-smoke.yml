@@ -31,6 +31,10 @@ jobs:
       - name: Generate configuration and start services
         run: |
           python3 scripts/setup.py
+          source .env
+          for password in "$MIDPOINT_DB_PASSWORD" "$MIDPOINT_ADMIN_PASSWORD" "$ORANGEHRM_DB_PASSWORD" "$ORANGEHRM_DB_ROOT_PASSWORD"; do
+            printf '::add-mask::%s\n' "$password"
+          done
           docker compose config --quiet
           docker compose up --wait --wait-timeout 520
 
@@ -56,7 +60,12 @@ jobs:
         run: docker compose ps --all
       - name: Print logs on failure
         if: failure()
-        run: docker compose logs --no-color --tail=100
+        run: |
+          docker compose logs --no-color --tail=100
+          midpoint_id=$(docker compose ps -aq midpoint)
+          if [ -n "$midpoint_id" ]; then
+            docker inspect --format '{{json .State.Health}}' "$midpoint_id"
+          fi
       - name: Remove CI containers and volumes
         if: always()
         run: docker compose down --volumes

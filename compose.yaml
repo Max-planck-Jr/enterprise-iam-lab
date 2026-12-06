@@ -76,6 +76,8 @@ services:
       midpoint-db:
         condition: service_healthy
     command: ["bash", "/opt/midpoint/lab-init.sh"]
+    healthcheck:
+      disable: true
 
   midpoint:
     <<: *midpoint
@@ -92,11 +94,11 @@ services:
     ports:
       - "127.0.0.1:${MIDPOINT_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/midpoint/"]
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
       interval: 10s
       timeout: 5s
       retries: 24
-      start_period: 60s
+      start_period: 90s
 
 networks:
   hr:
