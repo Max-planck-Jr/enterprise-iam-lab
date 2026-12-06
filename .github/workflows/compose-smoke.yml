@@ -10,6 +10,7 @@ on:
       - scripts/setup.py
       - scripts/import_employee.py
       - tests/verify_hr_import.py
+      - tests/verify_joiner_policy.py
       - .github/workflows/compose-smoke.yml
   pull_request:
     paths:
@@ -20,6 +21,7 @@ on:
       - scripts/setup.py
       - scripts/import_employee.py
       - tests/verify_hr_import.py
+      - tests/verify_joiner_policy.py
       - .github/workflows/compose-smoke.yml
   workflow_dispatch:
 
@@ -55,6 +57,13 @@ jobs:
 
       - name: Verify the HR import against live midPoint
         run: python3 tests/verify_hr_import.py
+
+      - name: Verify the joiner policy against live midPoint
+        run: |
+          set -a
+          source .env
+          set +a
+          python3 tests/verify_joiner_policy.py
 
       - name: Recreate containers and verify persistent startup
         run: |

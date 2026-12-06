@@ -1,0 +1,6 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      oid="db6c4769-ad49-4078-af88-aad583408936">
+    <name>novabank-workforce-baseline</name>
+    <description>Pre-authorized workforce baseline after HR start-date verification. Represents future Employee Portal access.</description>
+    <displayName>NovaBank Workforce Baseline</displayName>
+</role>

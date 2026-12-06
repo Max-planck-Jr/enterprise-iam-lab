@@ -1,0 +1,29 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
+      oid="0a3899b1-bb32-431f-8c11-88c66f2e9ace">
+    <name>novabank-finance-reporting</name>
+    <description>Read-only Finance Reporting entitlement requiring the Finance role owner's approval.</description>
+    <assignment>
+        <policyRule>
+            <name>novabank-finance-reporting-owner-approval</name>
+            <policyConstraints>
+                <assignment>
+                    <operation>add</operation>
+                </assignment>
+            </policyConstraints>
+            <policyActions>
+                <approval>
+                    <approvalSchema>
+                        <stage>
+                            <name>Finance role owner</name>
+                            <approverRelation>org:owner</approverRelation>
+                            <evaluationStrategy>allMustApprove</evaluationStrategy>
+                            <outcomeIfNoApprovers>reject</outcomeIfNoApprovers>
+                        </stage>
+                    </approvalSchema>
+                </approval>
+            </policyActions>
+        </policyRule>
+    </assignment>
+    <displayName>NovaBank Finance Reporting</displayName>
+</role>
