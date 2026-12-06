@@ -36,3 +36,20 @@ For the demo evidence, capture the baseline assignment, the Finance case while p
 The [scheduled HR intake](hr-sync.md) can create disabled identities. Start-date verification and baseline assignment are explicit operator steps, and the Finance approval itself runs in midPoint.
 
 [Upstream midPoint policy rules](https://docs.evolveum.com/midpoint/reference/support-4.10/roles-policies/policies/policy-rules/) and [case operations](https://docs.evolveum.com/midpoint/reference/support-4.10/interfaces/rest/endpoints/cases/).
+
+## Request Finance Reporting from the OrangeHRM subunit
+
+1. Import [NovaBank Finance Request Service](../infrastructure/midpoint/joiner/finance-requester.xml) in midPoint. Create a separate enabled user named `finance-request.service` with that role as **Member**. Keep the existing Finance owner configured. The request service can submit the Finance member request and read its history.
+2. Find the internal `subunit.id` for Finance in OrangeHRM job details. After a profile sync, you can also read **HR Subunit ID** under **Extension** on a known Finance employee in midPoint. Use your own value.
+3. Preview and apply from the same Windows account that authorized [HR intake](hr-sync.md). Replace `5` with the Finance subunit ID for this instance. Each command prompts for the dedicated requester password.
+
+```powershell
+python scripts/sync_employees.py request-finance --subunit-id 5 --midpoint-user finance-request.service
+python scripts/sync_employees.py request-finance --subunit-id 5 --midpoint-user finance-request.service --apply
+```
+
+The command reads fresh HR job details. The employee must have the mapped subunit, a joined date through the workstation's current date, no termination marker, and an effectively enabled midPoint identity. A preview prints `WOULD_REQUEST`; an apply prints `REQUESTED` once an open case is confirmed. The native midPoint policy remains responsible for authorization and the Finance owner makes the decision.
+
+An open case, an existing role membership, or closed case history suppresses resubmission. A rejected request stays rejected. Any deliberate re-request after case history is an operator decision. A missing or changed Finance approval rule stops the command before submitting requests. This joiner command leaves role removal and department-change handling to the mover workflow.
+
+The existing HR intake task runs separately. The Finance command shares its OrangeHRM refresh-token state and file lock. For unattended runs, supply `NOVABANK_REQUESTER_PASSWORD` through the job's runtime environment. Run the two commands sequentially so they can both use the same token state.

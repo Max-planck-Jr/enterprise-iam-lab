@@ -1,6 +1,9 @@
 """Exercise the midPoint joiner roles in the disposable Compose smoke test."""
 
 import base64
+from contextlib import redirect_stdout
+from datetime import date, timedelta
+import io
 import os
 from pathlib import Path
 import secrets
@@ -11,7 +14,8 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from import_employee import HTTP, call, find_identity
+from import_employee import ApiError, HTTP, call, find_identity
+import finance_requests
 
 REST = "http://127.0.0.1:8080/midpoint/ws/rest"
 POLICY = ROOT / "infrastructure/midpoint/joiner"
@@ -88,6 +92,84 @@ def owner_work_item(oid, finance, admin):
     return wait_until(locate, "The expected Finance owner did not receive an open work item")
 
 
+def verify_automatic_requests(finance, baseline, admin, owner):
+    role = add_role("finance-requester.xml", admin)
+    username = "smoke-test-finance-requester"
+    password = "Aa7" + secrets.token_hex(18)
+    call("POST", f"{REST}/users", authorization=admin, payload={"user": {
+        "name": username,
+        "credentials": {"password": {"value": {"clearValue": password}}},
+        "assignment": role_assignment(role),
+    }}, expected=CREATE)
+    requester = authorization(username, password)
+    numbers = (81, 82, 83, 84, 85)
+    for number in numbers:
+        call("POST", f"{REST}/users", authorization=admin, payload={"user": {
+            "name": f"hr-orangehrm-local-{number}",
+            "employeeNumber": f"orangehrm-local:{number}",
+            "activation": {"administrativeStatus": "disabled" if number == 84 else "enabled"},
+        }}, expected=CREATE)
+
+    def fake_hr_call(method, url, **kwargs):
+        if not url.startswith("http://fixture/"):
+            return call(method, url, **kwargs)
+        number = int(url.split("/")[-2])
+        return {"data": {
+            "empNumber": number, "subunit": {"id": 6 if number == 82 else 5},
+            "joinedDate": (date.today() + timedelta(days=1 if number == 83 else -1)).isoformat(),
+            "employeeTerminationRecord": {"id": 9 if number == 85 else None},
+        }}
+
+    def run(apply):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            finance_requests.process_finance(
+                "http://fixture", "fixture", [(n, {"terminationId": None}) for n in numbers],
+                REST, requester, 5, apply,
+            )
+        return output.getvalue().splitlines()
+
+    finance_requests.call = fake_hr_call
+    try:
+        remainder = ["UNMAPPED orangehrm-local:82", "FUTURE_START orangehrm-local:83",
+                     "NOT_ACTIVE orangehrm-local:84", "TERMINATION_OR_UNKNOWN orangehrm-local:85"]
+        person = find_identity(f"{REST}/users", admin, "orangehrm-local:81")
+        assert run(False) == ["WOULD_REQUEST orangehrm-local:81"] + remainder
+        assert not search_cases(person, finance, admin)
+        assert run(True) == ["REQUESTED orangehrm-local:81"] + remainder
+        assert run(True) == ["PENDING orangehrm-local:81"] + remainder
+        assert len(search_cases(person, finance, admin)) == 1
+        assert not assigned(person, finance, admin)
+        case, item = owner_work_item(person, finance, admin)
+        call("POST", f"{REST}/cases/{case}/workItems/{item}/complete", authorization=owner,
+             payload={"output": {"@type": "c:AbstractWorkItemOutputType",
+                                 "outcome": "http://midpoint.evolveum.com/xml/ns/public/model/approval/outcome#reject"}},
+             expected=UPDATE)
+        wait_until(lambda: any(c["oid"] == case and str(c.get("state")).endswith("closed")
+                               for c in search_cases(person, finance, admin)),
+                   "Scheduled Finance case did not close after rejection")
+        assert run(True) in (["REJECTED orangehrm-local:81"] + remainder,
+                             ["CASE_HISTORY orangehrm-local:81"] + remainder)
+        assert len(search_cases(person, finance, admin)) == 1
+        for items in (
+            [{"modificationType": "add", "path": "assignment", "value": role_assignment(baseline)}],
+            [{"modificationType": "add", "path": "assignment", "value": role_assignment(finance, "owner")}],
+            [{"modificationType": "replace", "path": "activation/administrativeStatus", "value": "disabled"}],
+        ):
+            try:
+                patch_user(person, items, requester)
+            except ApiError as error:
+                assert error.status == 403, error
+            else:
+                raise AssertionError("The Finance requester exceeded its authorization.")
+        for number in numbers[1:]:
+            oid = find_identity(f"{REST}/users", admin, f"orangehrm-local:{number}")
+            assert not search_cases(oid, finance, admin)
+        print("Finance automation checks passed, including approval routing, eligibility and duplicate prevention.")
+    finally:
+        finance_requests.call = call
+
+
 def main():
     admin = authorization("administrator", os.environ["MIDPOINT_ADMIN_PASSWORD"])
     baseline = add_role("workforce-baseline.xml", admin)
@@ -136,6 +218,7 @@ def main():
         else:
             wait_until(lambda: assigned(person, finance, admin), "Approved Finance role was not assigned.")
     assert assigned(person, baseline, admin)
+    verify_automatic_requests(finance, baseline, admin, owner)
     print("The Finance role owner rejected and approved separate cases. Only the approved case granted the role.")
 
 

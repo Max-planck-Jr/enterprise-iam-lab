@@ -16,6 +16,7 @@ from import_employee import (
     orangehrm_authorize,
 )
 
+from finance_requests import process_finance
 from hr_profile import add_profile, employee_profile, patch_profile, profile_changes
 
 DEFAULT_STATE = Path.home() / ".enterprise-iam-lab" / "hr-sync.json"
@@ -126,7 +127,13 @@ def main():
     run = commands.add_parser("run", help="Import a single batch")
     run.add_argument("--apply", action="store_true", help="Create identities. Default is preview.")
     run.add_argument("--profiles", action="store_true", help="Sync HR contact and job fields")
+    finance = commands.add_parser("request-finance", help="Request Finance Reporting for eligible joiners")
+    finance.add_argument("--subunit-id", type=int, required=True, help="OrangeHRM internal Finance subunit ID")
+    finance.add_argument("--midpoint-user", required=True, help="Dedicated midPoint Finance requester")
+    finance.add_argument("--apply", action="store_true", help="Submit requests. Default is preview.")
     args = parser.parse_args()
+    if args.command == "request-finance" and args.subunit_id < 1:
+        parser.error("--subunit-id must be positive")
     if not 1 <= args.page_size <= 50:
         parser.error("--page-size must be between 1 and 50")
     orange_url, users_url, _ = local_settings()
@@ -153,6 +160,13 @@ def main():
         if state["orange_url"] != orange_url or state["users_url"] != users_url:
             raise ImportError("The configured local ports have changed. Authorize this instance again.")
         auth = "Basic " + base64.b64encode(f'{state["username"]}:{state["password"]}'.encode()).decode()
+        requester = None
+        if args.command == "request-finance":
+            if args.midpoint_user.casefold() in {"administrator", state["username"].casefold()}:
+                parser.error("Use a dedicated midPoint Finance requester account.")
+            password = os.environ.get("NOVABANK_REQUESTER_PASSWORD") or getpass.getpass(
+                "midPoint Finance requester password: ")
+            requester = "Basic " + base64.b64encode(f"{args.midpoint_user}:{password}".encode()).decode()
         try:
             response = call("POST", f"{orange_url}/oauth2/token", form={
                 "grant_type": "refresh_token", "client_id": state["client_id"],
@@ -163,6 +177,10 @@ def main():
                 raise ImportError("OrangeHRM rejected the refresh token. Run authorize again.") from None
             raise
         token = save_tokens(path, state, response)
+        if args.command == "request-finance":
+            process_finance(orange_url, token, employees(orange_url, token, args.page_size),
+                            users_url.rsplit("/", 1)[0], requester, args.subunit_id, args.apply)
+            return
         counts = {"CONFIRMED": 0, "EXISTS": 0, "WOULD_CREATE": 0, "SKIP_TERMINATION": 0}
         if args.profiles:
             counts.update({"UPDATED": 0, "WOULD_UPDATE": 0})
