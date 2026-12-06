@@ -1,0 +1,109 @@
+name: enterprise-iam-lab
+
+x-midpoint: &midpoint
+  image: evolveum/midpoint:4.10.4-alpine@sha256:ef3e3732ddc99a9c0fd5cb3bef5820d4457f88e7ecbe10b8ca29d68939468002
+  networks: [governance]
+  volumes:
+    - midpoint-home:/opt/midpoint/var
+
+x-midpoint-repository: &midpoint-repository
+  MP_SET_midpoint_repository_database: postgresql
+  MP_SET_midpoint_repository_jdbcUrl: jdbc:postgresql://midpoint-db:5432/midpoint
+  MP_SET_midpoint_repository_jdbcUsername: midpoint
+  MP_SET_midpoint_repository_jdbcPassword: ${MIDPOINT_DB_PASSWORD:?Run python scripts/setup.py}
+  MP_NO_ENV_COMPAT: "1"
+
+services:
+  orangehrm-db:
+    image: mariadb:11.4.14@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+    environment:
+      MARIADB_DATABASE: orangehrm
+      MARIADB_USER: orangehrm
+      MARIADB_PASSWORD: ${ORANGEHRM_DB_PASSWORD:?Run python scripts/setup.py}
+      MARIADB_ROOT_PASSWORD: ${ORANGEHRM_DB_ROOT_PASSWORD:?Run python scripts/setup.py}
+    networks: [hr]
+    volumes:
+      - orangehrm-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  orangehrm:
+    image: orangehrm/orangehrm:5.9@sha256:d692780efbb118b1ede754cfb153057baecf4c4c5f84627621ed015cf837ac28
+    platform: linux/amd64
+    networks: [hr]
+    depends_on:
+      orangehrm-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ORANGEHRM_PORT:-8081}:80"
+    volumes:
+      - orangehrm-home:/var/www/html
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  midpoint-db:
+    image: postgres:16.14-alpine3.23@sha256:42b8b8b29c8a4e933d88943e5b03001a78794905cf786e6e7634e9f2abd5a0d3
+    environment:
+      POSTGRES_DB: midpoint
+      POSTGRES_USER: midpoint
+      POSTGRES_PASSWORD: ${MIDPOINT_DB_PASSWORD:?Run python scripts/setup.py}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+    networks: [governance]
+    volumes:
+      - midpoint-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "midpoint", "-d", "midpoint"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  midpoint-init:
+    <<: *midpoint
+    volumes:
+      - midpoint-home:/opt/midpoint/var
+      - ./infrastructure/midpoint/init.sh:/opt/midpoint/lab-init.sh:ro
+    environment:
+      <<: *midpoint-repository
+      MP_INIT_CFG: /opt/midpoint/var
+    depends_on:
+      midpoint-db:
+        condition: service_healthy
+    command: ["bash", "/opt/midpoint/lab-init.sh"]
+
+  midpoint:
+    <<: *midpoint
+    environment:
+      <<: *midpoint-repository
+      MP_SET_midpoint_administrator_initialPassword: ${MIDPOINT_ADMIN_PASSWORD:?Run python scripts/setup.py}
+      MP_UNSET_midpoint_repository_hibernateHbm2ddl: "1"
+    depends_on:
+      midpoint-init:
+        condition: service_completed_successfully
+      midpoint-db:
+        condition: service_healthy
+    command: ["/opt/midpoint/bin/midpoint.sh", "container"]
+    ports:
+      - "127.0.0.1:${MIDPOINT_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/midpoint/"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
+
+networks:
+  hr:
+  governance:
+
+volumes:
+  orangehrm-db:
+  orangehrm-home:
+  midpoint-db:
+  midpoint-home:

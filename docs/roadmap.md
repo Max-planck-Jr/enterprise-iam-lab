@@ -5,7 +5,7 @@
 | Phase | Deliverable | Acceptance criteria |
 | --- | --- | --- |
 | 1. Foundation | Git repository, architecture, lifecycle diagrams, local setup checks | Markdown links resolve, Mermaid source is reviewable, and local host and remote readiness are recorded |
-| 2. HR and governance foundation | OrangeHRM and midPoint with separate databases on local Docker Compose, using synthetic NovaBank identities | Both services start and retain data after restart. A test employee imports once, correlates on a stable employee ID, and imports again without creating a duplicate. |
+| 2. HR and governance foundation | [Local OrangeHRM and midPoint deployment](local-installation.md) with separate databases, then a synthetic HR identity import | Both services start and retain data after restart. A test employee imports once, correlates on a stable employee ID, and imports again without creating a duplicate. |
 | 3. First governed lifecycle | Okta integration, employee portal, and Finance Reporting approval | An eligible joiner gets the portal. Finance Reporting is denied before approval and available after it. A leaver loses managed access with evidence of the target outcome. |
 | 4. Directory and app expansion | AD, Entra ID, downstream SSO and provisioning, mover handling, access reviews, and segregation of duties | An approved mover receives the new role after conflicting access is removed. Reconciliation detects drift. A completed certification records an owner decision and verifies resulting removals. |
 | 5. Privileged access and monitoring | JumpServer, OpenBao, Wazuh, and recovery exercises | A controlled session produces audit evidence. A scoped credential action is traceable. An interrupted provisioning run recovers without duplicate or unintended grants. |
@@ -19,4 +19,4 @@
 - **Source control.** Commit synthetic fixtures and placeholder configuration. Keep environment files, private keys, and local credentials out of Git.
 - **Cloud tenants.** Use the dedicated Okta and Entra lab tenants for integration testing and track which capabilities have been verified there.
 
-The first Compose milestone includes OrangeHRM, MariaDB, midPoint, and PostgreSQL. Pin the service versions when the deployment is added and document the commands, ports, and health checks against that configuration.
+The Compose deployment pins OrangeHRM, MariaDB, midPoint, and PostgreSQL by image digest. The remaining Phase 2 step is importing a synthetic employee and proving stable correlation on repeated runs.

@@ -2,12 +2,26 @@
 
 NovaBank is a fictional bank used to demonstrate how an enterprise decides, grants, reviews, and revokes access. The lab follows a workforce identity from an OrangeHRM record through governance in midPoint to accounts and entitlements in Okta Workforce, Active Directory, Microsoft Entra ID, and downstream applications.
 
-**Status:** Phase 1 repository foundation. The architecture and reference workflows below describe the target design. Service deployment begins in Phase 2.
+**Status:** Phase 2 local deployment. OrangeHRM and midPoint can be started independently of the cloud tenants. The architecture and workflow diagrams also show integrations planned for later milestones.
+
+## Run the local lab
+
+From a fresh clone, run these commands with Docker running and Python 3 available. Use `python3` on hosts that expose Python under that name.
+
+```sh
+git clone https://github.com/Max-planck-Jr/enterprise-iam-lab.git
+cd enterprise-iam-lab
+python scripts/setup.py
+docker compose up --wait --wait-timeout 600
+```
+
+Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](http://127.0.0.1:8080/midpoint/) to sign in. The [local installation guide](docs/local-installation.md) has the setup values and verification commands. Okta Workforce and Entra ID accounts are used in later integration milestones.
 
 ## Start here
 
 | Document | What it covers |
 | --- | --- |
+| [Local installation](docs/local-installation.md) | Prerequisites, startup commands, one-time setup, and troubleshooting |
 | [Architecture](docs/architecture.md) | Component ownership, deployment boundaries, and labeled integration paths |
 | [Workforce lifecycle](docs/workforce-lifecycle.md) | Joiner approvals, mover access transitions, leaver revocation, and expected audit evidence |
 | [Implementation roadmap](docs/roadmap.md) | Delivery order, Phase 1 prerequisites, and acceptance criteria for each milestone |
