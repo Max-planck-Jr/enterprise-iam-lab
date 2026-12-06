@@ -11,6 +11,10 @@
 | 5. Privileged access and monitoring | JumpServer, OpenBao, Wazuh, and recovery exercises | A controlled session produces audit evidence. A scoped credential action is traceable. An interrupted provisioning run recovers without duplicate or unintended grants. |
 | 6. Non-human identities | ISPM discovery and remediation with AI-agent delegation where supported | A supported identity is discovered, assigned an owner, assessed, remediated, and reassessed. A delegated agent demo requires tenant validation of XAA and the relevant discovery sources. |
 
+## Current joiner milestone
+
+The local lab supports [HR intake and profile updates](hr-sync.md) and [Finance requests driven by the OrangeHRM subunit](joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit). The operator activates the identity and applies the workforce baseline. The separate Finance command submits an approval case when invoked, and the role owner approves or rejects it in midPoint. Downstream provisioning shown in Phase 3 is planned.
+
 ## Phase 1 readiness
 
 - **Local workstation.** Check Docker Engine and Compose with `docker version` and `docker compose version`. The client and Docker server must both respond before the container deployment is verified.

@@ -4,7 +4,9 @@
 
 ## Joiner and Finance Reporting approval
 
-HR records employment facts in OrangeHRM. The role owner authorizes access through a standing policy or a decision on an individual request. The workflow below shows a newly hired Finance Analyst whose start date has arrived.
+The [current local walkthrough](joiner-policy.md) imports a disabled identity. A lab operator checks the start date, activates the identity, and applies the Workforce Baseline. The separate Finance request command checks the OrangeHRM subunit and submits the request when invoked. The Finance owner approves or rejects the resulting case in midPoint.
+
+The diagram below shows the **target workflow**, including the planned Okta provisioning and application enforcement.
 
 ```mermaid
 sequenceDiagram

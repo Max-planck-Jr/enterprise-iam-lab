@@ -29,7 +29,7 @@ The credential file is `$HOME/.enterprise-iam-lab/hr-sync.json` in the local ope
 3. On **Actions**, select **Start a program**. Use the full path returned by `(Get-Command python).Source` as **Program/script**. Set **Add arguments** to `scripts/sync_employees.py run --apply`, and set **Start in** to the full repository directory.
 4. Save the task and choose **Run** once. Check **Last Run Result** and verify that a newly added synthetic employee appears as disabled in midPoint. To pause the sync, disable the task in Task Scheduler.
 
-The import keeps a single marked HR person identity per employee number. Activation, access requests, movers, and leaver processing are separate operations.
+The intake task creates one midPoint identity per OrangeHRM employee number. The operator verifies the start date and activates the identity in midPoint. Run or separately schedule [the Finance request command](joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) to open approval cases for eligible employees.
 
 [OrangeHRM refresh-token behavior](https://api-starter-orangehrm.readme.io/reference/refreshing-an-access-token)
 
@@ -61,4 +61,4 @@ The preview labels changes to existing users as `WOULD_UPDATE`. An apply labels 
 | Job → Location | `hrWorkLocation`, `hrWorkLocationId` |
 | Job → Employment Status | `hrEmploymentStatus`, `hrEmploymentStatusId` |
 
-Read the custom fields under **Extension** on the user's record. HR Employment Status is a profile value. Activation and memberships are controlled by the joiner policy. After checking your first apply, add `--profiles` to the existing Windows scheduled task arguments to include these fields on future runs.
+Read the custom fields under **Extension** on the user's record. HR Employment Status is a profile value. Activation and memberships are controlled by the joiner policy. After checking your first apply, set the Windows task arguments to `scripts/sync_employees.py run --profiles --apply` to include these fields on future runs.
