@@ -22,6 +22,8 @@ def create_app():
     issuer = os.environ.get("PORTAL_OKTA_ORG", "").strip().rstrip("/")
     client_id = os.environ.get("PORTAL_OKTA_CLIENT_ID", "").strip()
     client_secret = os.environ.get("PORTAL_OKTA_CLIENT_SECRET", "").strip()
+    groups_claim = os.environ.get("PORTAL_OKTA_GROUPS_CLAIM", "").strip() or "groups"
+    scope = "openid profile groups" if groups_claim == "groups" else "openid profile"
     org = urlsplit(issuer)
     if (org.scheme != "https" or not org.hostname or org.netloc != org.hostname
             or org.path or org.query or org.fragment or not client_id or not client_secret):
@@ -41,7 +43,7 @@ def create_app():
     okta = oauth.register(
         "okta", client_id=client_id, client_secret=client_secret,
         server_metadata_url=issuer + "/.well-known/openid-configuration",
-        client_kwargs={"scope": "openid profile groups", "code_challenge_method": "S256",
+        client_kwargs={"scope": scope, "code_challenge_method": "S256",
                        "token_endpoint_auth_method": "client_secret_basic", "default_timeout": 10},
     )
 
@@ -93,7 +95,7 @@ def create_app():
         session.clear()
         if not tokens.get("id_token") or not claims:
             return render_template("portal.html", message="Okta did not return a verified identity."), 400
-        groups = claims.get("groups")
+        groups = claims.get(groups_claim)
         if not isinstance(groups, list) or BASELINE not in groups:
             return render_template("portal.html", message="Workforce Baseline access is required."), 403
 

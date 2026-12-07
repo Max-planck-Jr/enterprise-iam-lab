@@ -29,13 +29,23 @@ flowchart TD
    http://localhost:8082/oidc/callback
    ```
 
-   The portal uses Okta's org authorization server, requests `openid profile groups`, and sends an S256 PKCE challenge. Use a separate web app for employee sign-in so the API Services client stays dedicated to provisioning. [Okta sign-in redirect guide](https://developer.okta.com/docs/guides/sign-into-web-app-redirect/main/)
+   The portal uses Okta's org authorization server, requests `openid profile` plus `groups` for the legacy filter, and sends an S256 PKCE challenge. Use a separate web app for employee sign-in so the API Services client stays dedicated to provisioning. [Okta sign-in redirect guide](https://developer.okta.com/docs/guides/sign-into-web-app-redirect/main/)
 
-2. On the app's **Assignments** tab, assign **NOVABANK-WORKFORCE-BASELINE**. On **Sign On**, edit **OpenID Connect ID Token** and add a claim named `groups`. Select **Filter → Matches regex** and use the exact expression below. Save the settings. [Okta groups claim guide](https://developer.okta.com/docs/guides/customize-tokens-groups-claim/main/)
+2. On the app's **Assignments** tab, assign **NOVABANK-WORKFORCE-BASELINE**. On **Sign On**, configure the group claim using one of these editors.
 
-   ```text
-   ^NOVABANK-(WORKFORCE-BASELINE|FINANCE-REPORTING)$
-   ```
+   - **Token claims → Add expression**. Use **Name** `novabank_groups`. This is the Federated Claims editor, which may reserve the name `groups`. Paste the expression below with the two actual Okta group IDs from `secrets/okta.json`. The ID match selects only those groups, and the expression returns their names. [Okta Federated Claims examples](https://support.okta.com/help/s/article/how-to-use-getgroups-to-create-a-groups-claim-using-the-unified-claims-feature)
+
+     ```text
+     user.getGroups({'group.id': {'BASELINE_OKTA_GROUP_ID', 'FINANCE_OKTA_GROUP_ID'}}).![profile.name]
+     ```
+
+     Set `PORTAL_OKTA_GROUPS_CLAIM=novabank_groups` in `secrets/portal.env`.
+
+   - **Show legacy configuration**, or **OpenID Connect ID Token → Edit**. In the built-in **Groups claim** filter, use the name `groups`, choose **Matches regex**, and paste the filter below. The portal uses `groups` by default. [Okta legacy groups claim guide](https://developer.okta.com/docs/guides/customize-tokens-groups-claim/main/)
+
+     ```text
+     ^NOVABANK-(WORKFORCE-BASELINE|FINANCE-REPORTING)$
+     ```
 
 3. Copy the web app's **Client ID** and **Client secret** from **General**. From the repository root in PowerShell, create the portal's ignored configuration file.
 
@@ -46,7 +56,7 @@ flowchart TD
 
    In Bash, use `mkdir -p secrets` and `cp portal/portal.env.example secrets/portal.env`.
 
-4. Fill in the three values in `secrets/portal.env`. The org value is the tenant's HTTPS base URL. For Compose, single-quote the client secret if it contains shell interpolation characters such as `$`.
+4. Fill in the three required values in `secrets/portal.env`. The org value is the tenant's HTTPS base URL. For Compose, single-quote the client secret if it contains shell interpolation characters such as `$`.
 
    ```dotenv
    PORTAL_OKTA_ORG=https://your-demo-org.okta.com
@@ -73,9 +83,10 @@ You can also use an employee with Finance already granted to verify the successf
 
 | Result | Check |
 | --- | --- |
+| Okta says `groups` is reserved | Use `novabank_groups` in **Add expression**, or edit the built-in filter under **Show legacy configuration**. |
 | Okta reports an invalid redirect URI | Confirm the callback is exactly `http://localhost:8082/oidc/callback` and open the app with `localhost`. |
 | Okta denies sign-in to the app | Check activation and confirm that the baseline group is assigned to the app and that the employee belongs to it. |
-| Portal reports Workforce Baseline is required | Verify the app's ID token group claim is named `groups` and its filter includes the exact baseline group name. |
+| Portal reports Workforce Baseline is required | Verify the configured ID token claim includes the exact baseline group name. Use `PORTAL_OKTA_GROUPS_CLAIM=novabank_groups` for the Federated Claims setup, or the default `groups` for the legacy filter. |
 | Finance is still denied after approval | Verify Finance membership in Okta, then sign out of the portal and sign in again to refresh the claims. |
 
 The portal is bound to the local workstation. It stores a signed local session with the display name and Finance decision for up to 10 minutes. A portal sign-out clears the local session. The Okta sign-in session has its own lifecycle. Changes to group membership are reflected when the portal receives a new ID token.

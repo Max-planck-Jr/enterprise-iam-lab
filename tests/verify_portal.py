@@ -28,22 +28,22 @@ def main():
         "id_token_signing_alg_values_supported": ["RS256"],
     }
     environment = {"PORTAL_OKTA_ORG": ISSUER, "PORTAL_OKTA_CLIENT_ID": CLIENT,
-                   "PORTAL_OKTA_CLIENT_SECRET": "test-client-secret"}
+                   "PORTAL_OKTA_CLIENT_SECRET": "test-client-secret", "PORTAL_OKTA_GROUPS_CLAIM": "groups"}
     with patch.dict(os.environ, environment):
         app = create_app()
     app.testing = True
 
-    def sign_in(client, groups, claims_override=None, wrong_state=False):
+    def sign_in(client, groups, claims_override=None, wrong_state=False, groups_claim="groups"):
         with patch.object(FlaskOAuth2App, "load_server_metadata", return_value=metadata):
             location = client.get("/login", base_url=ORIGIN).location
             params = parse_qs(urlsplit(location).query)
-            assert params["scope"] == ["openid profile groups"]
+            assert params["scope"] == ["openid profile groups" if groups_claim == "groups" else "openid profile"]
             assert params["code_challenge_method"] == ["S256"]
             assert params["redirect_uri"] == [CALLBACK]
             now = int(time.time())
             claims = {"iss": ISSUER, "aud": CLIENT, "sub": "synthetic-person",
                       "nonce": params["nonce"][0], "iat": now, "exp": now + 600,
-                      "groups": groups, "name": "Demo Employee", **(claims_override or {})}
+                      groups_claim: groups, "name": "Demo Employee", **(claims_override or {})}
             signed = jwt.encode({"alg": "RS256", "kid": "id-token-key"}, claims, key)
             token = {"id_token": signed, "access_token": "fixture-token", "token_type": "Bearer"}
             public_keys = {"keys": [key.as_dict(private=False)]}
@@ -89,6 +89,15 @@ def main():
     with client.session_transaction(base_url=ORIGIN) as session:
         session["person"] = {**session["person"], "expires": int(time.time()) - 1}
     assert finance(client).status_code == 302
+    with patch.dict(os.environ, {**environment, "PORTAL_OKTA_GROUPS_CLAIM": "novabank_groups"}):
+        custom_client = create_app().test_client()
+    assert sign_in(custom_client, [], {"groups": [BASELINE, FINANCE]},
+                   groups_claim="novabank_groups").status_code == 403
+    assert sign_in(custom_client, [BASELINE], {"groups": [BASELINE, FINANCE]},
+                   groups_claim="novabank_groups").status_code == 302
+    assert finance(custom_client).status_code == 403
+    assert sign_in(custom_client, [BASELINE, FINANCE], groups_claim="novabank_groups").status_code == 302
+    assert finance(custom_client).status_code == 200
     print("Portal checks passed for OIDC validation, baseline and Finance access, and session expiry.")
 
 
