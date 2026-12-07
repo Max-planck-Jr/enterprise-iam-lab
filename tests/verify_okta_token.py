@@ -191,8 +191,10 @@ def verify_dpop(config_path, signing_key, org, sample, scopes):
         if path.endswith("/groups/" + sample["finance_group_id"]):
             return success({"type": "OKTA_GROUP", "profile": {"name": provision_okta.FINANCE_GROUP}})
         if path == "/api/v1/users":
+            criteria = parse_qs(urlsplit(request.full_url).query)["search"]
+            assert criteria == ['profile.employeeNumber eq "orangehrm-local:7" or profile.login eq "alex@example.test"']
             return success([])
-        raise failure(request, 404, None)
+        raise failure(request, 400, None)
 
     args = ["provision_okta.py", "--employee", "7", "--okta-config", str(config_path)]
     person = {"activation": {"effectiveStatus": "enabled"},
@@ -205,7 +207,7 @@ def verify_dpop(config_path, signing_key, org, sample, scopes):
         provision_okta.main()
     assert output.getvalue().splitlines() == ["WOULD_STAGE orangehrm-local:7",
                                              "WOULD_ADD " + provision_okta.BASELINE_GROUP]
-    assert token_attempts == 3 and len(paths) == 5 and len(proofs) == 7
+    assert token_attempts == 3 and len(paths) == 4 and len(proofs) == 6
     assert paths[0] == paths[1]
     print("Okta DPoP preview passed with distinct signing keys, fresh proofs, and token/API nonce retries.")
 

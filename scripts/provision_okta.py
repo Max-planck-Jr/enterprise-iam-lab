@@ -10,7 +10,7 @@ import sys
 from urllib.parse import quote, urlencode
 
 from finance_requests import FINANCE_OID, as_list, local_name
-from import_employee import ApiError, ImportError, call, find_user, local_settings
+from import_employee import ImportError, call, find_user, local_settings
 from okta_token import DEFAULT_CONFIG, load_config, okta_origin, request_token
 
 BASELINE_OID = "db6c4769-ad49-4078-af88-aad583408936"
@@ -40,23 +40,25 @@ def person_profile(person, key):
 
 
 def find_okta_user(api, auth, profile, request):
-    employee_number = json.dumps(profile["employeeNumber"])
-    query = urlencode({"search": f"profile.employeeNumber eq {employee_number}", "limit": 2})
+    employee_number = profile["employeeNumber"]
+    login = profile["login"]
+    search = f"profile.employeeNumber eq {json.dumps(employee_number)} or profile.login eq {json.dumps(login)}"
+    query = urlencode({"search": search, "limit": 2})
     matches = request("GET", f"{api}/users?{query}", authorization=auth)
     if not isinstance(matches, list) or len(matches) > 1:
-        raise ImportError("Unexpected Okta correlation results. Review the employee number.")
-    login = quote(profile["login"], safe="")
-    try:
-        by_login = request("GET", f"{api}/users/{login}", authorization=auth)
-    except ApiError as error:
-        if error.status != 404:
-            raise
-        by_login = None
-    if matches and (not by_login or matches[0]["id"] != by_login["id"]):
-        raise ImportError("The employee number is associated with a different login in Okta.")
-    if by_login and by_login.get("profile", {}).get("employeeNumber") != profile["employeeNumber"]:
+        raise ImportError("Unexpected Okta correlation results. Review the employee number and login.")
+    if not matches:
+        return None
+
+    user_id = quote(matches[0]["id"], safe="")
+    user = request("GET", f"{api}/users/{user_id}", authorization=auth)
+    current = user.get("profile") or {}
+    if current.get("employeeNumber") != employee_number:
         raise ImportError("The Okta login already belongs to a different or unmanaged identity.")
-    return by_login
+    current_login = current.get("login")
+    if not isinstance(current_login, str) or current_login.casefold() != login.casefold():
+        raise ImportError("The employee number is associated with a different login in Okta.")
+    return user
 
 
 def provision(api, auth, profile, finance, baseline_group, finance_group, apply, *, dpop=None):

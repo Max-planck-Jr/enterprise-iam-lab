@@ -8,7 +8,7 @@ import os
 import secrets
 import sys
 from threading import Thread
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request
 
 from verify_joiner_policy import (
@@ -56,11 +56,16 @@ def verify_okta():
                 group = path.path.rsplit("/", 1)[-1]
                 self.respond(200, {"type": "OKTA_GROUP", "profile": {"name": group_names[group]}})
             elif path.path == "/api/v1/users":
-                assert parse_qs(path.query)["search"] == [f'profile.employeeNumber eq "{key}"']
-                found = user and user["profile"]["employeeNumber"] == key
+                assert parse_qs(path.query)["search"] == [
+                    f'profile.employeeNumber eq "{key}" or profile.login eq "alex@example.test"'
+                ]
+                found = user and (user["profile"]["employeeNumber"] == key
+                                  or user["profile"]["login"] == "alex@example.test")
                 self.respond(200, [user] if found else [])
-            elif unquote(path.path) == "/api/v1/users/alex@example.test":
+            elif path.path == "/api/v1/users/synthetic":
                 self.respond(200, user) if user else self.respond(404)
+            elif "%40" in path.path:
+                self.respond(400)
             elif path.path == "/api/v1/users/synthetic/groups":
                 self.respond(200, [{"id": group} for group in memberships])
             else:
@@ -109,6 +114,8 @@ def verify_okta():
             expect_error(False, "Finance membership exists without a Finance entitlement")
             user["profile"] = {**profile, "employeeNumber": "orangehrm-local:999"}
             expect_error(True, "different or unmanaged identity")
+            user["profile"] = {**profile, "login": "another@example.test"}
+            expect_error(True, "different login in Okta")
             assert writes == ["stage", "baseline", "finance"]
         finally:
             server.shutdown()
