@@ -36,6 +36,7 @@ docker compose start
 | [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
 | [Finance mover](docs/mover.md) | Verify an HR transfer, remove Finance access, and retain the portal baseline |
 | [Leaver revocation](docs/leaver.md) | Effective HR termination, midPoint disablement, and Okta access revocation |
+| [Client demo](docs/client-demo.md) | Browser walkthrough, rehearsal checklist, and backstage handoff |
 | [Employee portal](docs/employee-portal.md) | NovaBank OIDC setup, group assignment, dashboard tile, and Finance access demo |
 | [Integrate a web app with Okta](docs/okta-app-integration.md) | Choosing OIDC, SAML, or a catalog integration and configuring SSO and group access |
 | [Architecture](docs/architecture.md) | Component ownership, deployment boundaries, and labeled integration paths |
@@ -44,8 +45,6 @@ docker compose start
 
 ## First client demo
 
-Create a Finance employee in OrangeHRM, import their profile, and enable the midPoint identity after checking the start date. Run the separate Finance request command to find eligible employees by subunit and open their approval cases. The Finance owner reviews each case in midPoint. Approval assigns the midPoint role.
-
-Follow the [joiner walkthrough](docs/joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) for the exact commands. Automatic execution requires scheduling the Finance command separately from the HR intake task. The [Okta provisioning command](docs/okta-provisioning.md) uses a local PEM to obtain a short-lived access token, stages one eligible employee, and adds the groups backed by granted midPoint roles. Activate the synthetic Okta user and follow the [employee portal guide](docs/employee-portal.md) to verify sign-in and Finance access before and after approval.
+Use the [client demo guide](docs/client-demo.md) to prepare the identities and browser profiles. Show the Finance report denied, the role owner's decision in midPoint, and the report opening once the access reaches the portal. The guide covers the current operator handoff and the prepared walkthrough for a solo presenter.
 
 Use Mermaid code fences in the Markdown source so diagrams render in GitHub and can be reviewed alongside changes to the design.
