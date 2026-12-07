@@ -1,6 +1,8 @@
 """Verify the Okta assertion and provisioning handoff with synthetic credentials."""
 
+from base64 import urlsafe_b64encode
 from contextlib import redirect_stdout
+from hashlib import sha256
 import io
 import json
 from pathlib import Path
@@ -9,6 +11,7 @@ from tempfile import TemporaryDirectory
 import time
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -36,8 +39,8 @@ def main():
     received_ids = set()
     response = {"token_type": "Bearer", "access_token": "fixture-token", "expires_in": 3600, "scope": scopes}
 
-    def token_endpoint(method, url, *, form, oauth_errors):
-        assert (method, url) == ("POST", endpoint) and oauth_errors
+    def token_endpoint(method, url, *, form, oauth_errors, request_headers=None):
+        assert (method, url) == ("POST", endpoint) and oauth_errors and request_headers is None
         assert form["grant_type"] == "client_credentials"
         assert form["scope"] == scopes
         assert form["client_assertion_type"] == "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
@@ -89,7 +92,6 @@ def main():
         failures = (
             ({"error": "invalid_scope"}, "error invalid_scope"),
             ({"error": "invalid_client"}, "error invalid_client"),
-            ({"error": "invalid_dpop_proof"}, "This app requires DPoP"),
             ({"errorCode": "E0000001"}, "error E0000001"),
             ({"error": ["unknown"]}, "no OAuth error code in the response (JSON)"),
             (None, "no OAuth error code in the response (text/html)"),
@@ -111,7 +113,101 @@ def main():
                     assert "Okta request ID fixture-request-123" in str(error)
                 else:
                     raise AssertionError("A failed token request was accepted.")
+        verify_dpop(config_path, key, org, sample, scopes)
     print("Okta OAuth checks passed for RSA signing, scope validation and provisioning handoff.")
+
+
+def verify_dpop(config_path, signing_key, org, sample, scopes):
+    token = "fixture-bound-access-token"
+    proofs = set()
+    assertion_ids = set()
+    paths = []
+    public_jwk = None
+    token_attempts = 0
+
+    def success(body, headers=None):
+        response = io.BytesIO(json.dumps(body).encode())
+        response.status = 200
+        response.headers = headers or {}
+        return response
+
+    def failure(request, status, code, headers=None):
+        body = io.BytesIO(json.dumps({"error": code} if code else {}).encode())
+        return HTTPError(request.full_url, status, "Challenge", headers or {}, body)
+
+    def verify_proof(request):
+        nonlocal public_jwk
+        proof = request.get_header("Dpop")
+        header = jwt.get_unverified_header(proof)
+        assert header["typ"] == "dpop+jwt" and header["alg"] == "RS256"
+        jwk = header["jwk"]
+        assert jwk["kty"] == "RSA" and "d" not in jwk
+        assert jwt.algorithms.RSAAlgorithm.from_jwk(jwk).public_numbers() != signing_key.public_key().public_numbers()
+        if public_jwk is None:
+            public_jwk = jwk
+        assert public_jwk == jwk
+        claims = jwt.decode(proof, jwt.algorithms.RSAAlgorithm.from_jwk(jwk), algorithms=["RS256"])
+        assert claims["htm"] == request.get_method()
+        assert claims["htu"] == request.full_url.partition("?")[0]
+        assert abs(time.time() - claims["iat"]) < 5
+        assert claims["jti"] and claims["jti"] not in proofs
+        proofs.add(claims["jti"])
+        return claims
+
+    def okta(request, *, timeout):
+        nonlocal token_attempts
+        path = urlsplit(request.full_url).path
+        if path == "/oauth2/v1/token":
+            token_attempts += 1
+            form = parse_qs(request.data.decode())
+            assert form["scope"] == [scopes]
+            claims = jwt.decode(form["client_assertion"][0], signing_key.public_key(),
+                                algorithms=["RS256"], audience=org + path, subject=sample["client_id"])
+            assert claims["jti"] not in assertion_ids
+            assertion_ids.add(claims["jti"])
+            if token_attempts == 1:
+                assert request.get_header("Dpop") is None
+                raise failure(request, 400, "invalid_dpop_proof")
+            proof = verify_proof(request)
+            assert "ath" not in proof
+            if token_attempts == 2:
+                assert "nonce" not in proof
+                raise failure(request, 400, "use_dpop_nonce", {"DPoP-Nonce": "token-nonce"})
+            assert proof["nonce"] == "token-nonce"
+            return success({"token_type": "DPoP", "access_token": token, "scope": scopes})
+        proof = verify_proof(request)
+        assert request.get_header("Authorization") == "DPoP " + token
+        assert proof["ath"] == urlsafe_b64encode(sha256(token.encode()).digest()).decode().rstrip("=")
+        paths.append(path)
+        if len(paths) == 1:
+            assert "nonce" not in proof
+            raise failure(request, 401, None, {"DPoP-Nonce": "api-nonce",
+                                               "WWW-Authenticate": 'DPoP error="use_dpop_nonce"'})
+        if len(paths) == 2:
+            assert proof["nonce"] == "api-nonce"
+            return success({"type": "OKTA_GROUP", "profile": {"name": provision_okta.BASELINE_GROUP}},
+                           {"dpop-nonce": "rotated-api-nonce"})
+        assert proof["nonce"] == "rotated-api-nonce"
+        if path.endswith("/groups/" + sample["finance_group_id"]):
+            return success({"type": "OKTA_GROUP", "profile": {"name": provision_okta.FINANCE_GROUP}})
+        if path == "/api/v1/users":
+            return success([])
+        raise failure(request, 404, None)
+
+    args = ["provision_okta.py", "--employee", "7", "--okta-config", str(config_path)]
+    person = {"activation": {"effectiveStatus": "enabled"},
+              "roleMembershipRef": {"oid": provision_okta.BASELINE_OID},
+              "givenName": "Alex", "familyName": "Demo", "emailAddress": "alex@example.test"}
+    with patch.object(HTTP, "open", side_effect=okta), patch.object(sys, "argv", args), \
+            patch.dict(provision_okta.os.environ, {"NOVABANK_OKTA_EXPORT_PASSWORD": "fake"}), \
+            patch.object(provision_okta, "local_settings", return_value=(None, "midpoint", None)), \
+            patch.object(provision_okta, "find_user", return_value=person), redirect_stdout(io.StringIO()) as output:
+        provision_okta.main()
+    assert output.getvalue().splitlines() == ["WOULD_STAGE orangehrm-local:7",
+                                             "WOULD_ADD " + provision_okta.BASELINE_GROUP]
+    assert token_attempts == 3 and len(paths) == 5 and len(proofs) == 7
+    assert paths[0] == paths[1]
+    print("Okta DPoP preview passed with distinct signing keys, fresh proofs, and token/API nonce retries.")
 
 
 if __name__ == "__main__":

@@ -39,15 +39,15 @@ def person_profile(person, key):
             "login": email, "employeeNumber": key}, FINANCE_OID in roles
 
 
-def find_okta_user(api, auth, profile):
+def find_okta_user(api, auth, profile, request):
     employee_number = json.dumps(profile["employeeNumber"])
     query = urlencode({"search": f"profile.employeeNumber eq {employee_number}", "limit": 2})
-    matches = call("GET", f"{api}/users?{query}", authorization=auth)
+    matches = request("GET", f"{api}/users?{query}", authorization=auth)
     if not isinstance(matches, list) or len(matches) > 1:
         raise ImportError("Unexpected Okta correlation results. Review the employee number.")
     login = quote(profile["login"], safe="")
     try:
-        by_login = call("GET", f"{api}/users/{login}", authorization=auth)
+        by_login = request("GET", f"{api}/users/{login}", authorization=auth)
     except ApiError as error:
         if error.status != 404:
             raise
@@ -59,14 +59,15 @@ def find_okta_user(api, auth, profile):
     return by_login
 
 
-def provision(api, auth, profile, finance, baseline_group, finance_group, apply):
+def provision(api, auth, profile, finance, baseline_group, finance_group, apply, *, dpop=None):
+    request = dpop.call if dpop else call
     for group_id, name in ((baseline_group, BASELINE_GROUP), (finance_group, FINANCE_GROUP)):
-        group = call("GET", f"{api}/groups/{group_id}", authorization=auth)
+        group = request("GET", f"{api}/groups/{group_id}", authorization=auth)
         if group.get("type") != "OKTA_GROUP" or group.get("profile", {}).get("name") != name:
             raise ImportError(f"The configured group ID is not the expected Okta group {name}.")
 
     key = profile["employeeNumber"]
-    user = find_okta_user(api, auth, profile)
+    user = find_okta_user(api, auth, profile, request)
     if not user:
         print(f"{'CREATE_STAGED' if apply else 'WOULD_STAGE'} {key}", flush=True)
         if not apply:
@@ -74,13 +75,13 @@ def provision(api, auth, profile, finance, baseline_group, finance_group, apply)
             if finance:
                 print("WOULD_ADD " + FINANCE_GROUP)
             return
-        user = call("POST", f"{api}/users?activate=false", authorization=auth, payload={"profile": profile})
+        user = request("POST", f"{api}/users?activate=false", authorization=auth, payload={"profile": profile})
         if user.get("status") != "STAGED" or user.get("profile", {}).get("employeeNumber") != key:
             raise ImportError("Okta did not return the expected staged user. Review the account.")
     if user.get("status") not in {"STAGED", "ACTIVE"}:
         raise ImportError("Okta user is outside the supported STAGED or ACTIVE lifecycle states.")
     user_id = quote(user["id"], safe="")
-    groups = call("GET", f"{api}/users/{user_id}/groups", authorization=auth)
+    groups = request("GET", f"{api}/users/{user_id}/groups", authorization=auth)
     membership_ids = {group["id"] for group in groups}
     if not finance and finance_group in membership_ids:
         raise ImportError("Okta Finance membership exists without a Finance entitlement in midPoint. Review the drift.")
@@ -91,12 +92,12 @@ def provision(api, auth, profile, finance, baseline_group, finance_group, apply)
         if group_id in membership_ids:
             print(f"ALREADY_MEMBER {name}")
         elif apply:
-            call("PUT", f"{api}/groups/{group_id}/users/{user_id}", authorization=auth, expected=(204,))
+            request("PUT", f"{api}/groups/{group_id}/users/{user_id}", authorization=auth, expected=(204,))
             print(f"ADDED {name}")
         else:
             print(f"WOULD_ADD {name}")
     if apply:
-        final = call("GET", f"{api}/users/{user_id}/groups", authorization=auth)
+        final = request("GET", f"{api}/users/{user_id}/groups", authorization=auth)
         if not {group_id for group_id, _ in desired} <= {group["id"] for group in final}:
             raise ImportError("Okta group membership is still unconfirmed. Verify or retry the same employee.")
 
@@ -138,13 +139,17 @@ def main():
     if profile is None:
         print(f"NOT_ELIGIBLE {key} (requires an enabled identity and Workforce Baseline)")
         return
+    dpop = None
     if config is not None:
-        token = request_token(config)["access_token"]
+        response, dpop = request_token(config)
+        token = response["access_token"]
     else:
         token = os.environ.get("NOVABANK_OKTA_ACCESS_TOKEN") or getpass.getpass("Okta OAuth access token: ")
     if not token.strip():
         parser.error("Provide an Okta OAuth access token")
-    provision(origin + "/api/v1", f"Bearer {token.strip()}", profile, finance, baseline, finance_group, args.apply)
+    scheme = "DPoP" if dpop else "Bearer"
+    provision(origin + "/api/v1", f"{scheme} {token.strip()}", profile, finance, baseline,
+              finance_group, args.apply, dpop=dpop)
 
 
 if __name__ == "__main__":

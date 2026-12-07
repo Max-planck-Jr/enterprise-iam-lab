@@ -7,6 +7,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import sys
@@ -21,11 +22,12 @@ class ImportError(RuntimeError):
 
 
 class ApiError(ImportError):
-    def __init__(self, method, url, status, *, oauth_error=None, request_id=None, response_type=None):
+    def __init__(self, method, url, status, *, oauth_error=None, request_id=None, response_type=None, dpop_nonce=None):
         self.status = status
         self.oauth_error = oauth_error
         self.request_id = request_id
         self.response_type = response_type
+        self.dpop_nonce = dpop_nonce
         super().__init__(f"{method} {urlsplit(url).path}: HTTP {status}")
 
 
@@ -37,8 +39,9 @@ class DoNotRedirect(HTTPRedirectHandler):
 HTTP = build_opener(ProxyHandler({}), DoNotRedirect())
 
 
-def call(method, url, *, authorization=None, payload=None, form=None, expected=(200,), oauth_errors=False):
-    headers = {"Accept": "application/json"}
+def call(method, url, *, authorization=None, payload=None, form=None, expected=(200,),
+         oauth_errors=False, request_headers=None, response_headers=None):
+    headers = {"Accept": "application/json", **(request_headers or {})}
     if authorization:
         headers["Authorization"] = authorization
     body = None
@@ -53,6 +56,8 @@ def call(method, url, *, authorization=None, payload=None, form=None, expected=(
         with HTTP.open(request, timeout=20) as response:
             if response.status not in expected:
                 raise ApiError(method, url, response.status)
+            if response_headers is not None:
+                response_headers.update(response.headers.items())
             if response.status == 200:
                 return json.load(response)
     except HTTPError as error:
@@ -70,9 +75,12 @@ def call(method, url, *, authorization=None, payload=None, form=None, expected=(
                 if isinstance(result, dict):
                     response_type = "JSON"
                     oauth_error = result.get("error") or result.get("errorCode")
+                nonce = headers.get("DPoP-Nonce")
+                if nonce and re.search(r'\berror="use_dpop_nonce"', headers.get("WWW-Authenticate", "")):
+                    oauth_error = "use_dpop_nonce"
                 raise ApiError(
                     method, url, error.code, oauth_error=oauth_error,
-                    request_id=headers.get("X-Okta-Request-Id"), response_type=response_type,
+                    request_id=headers.get("X-Okta-Request-Id"), response_type=response_type, dpop_nonce=nonce,
                 ) from None
     except (TimeoutError, URLError) as error:
         raise ImportError(f"{method} {urlsplit(url).path}: connection failed") from error

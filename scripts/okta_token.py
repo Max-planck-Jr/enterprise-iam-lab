@@ -1,7 +1,9 @@
 """Obtain an Okta Management API token using the NovaBank API Services app."""
 
 import argparse
+from base64 import urlsafe_b64encode
 import getpass
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -43,9 +45,8 @@ def load_config(path):
     return config
 
 
-def sign_assertion(config, token_url):
+def load_signing_key(config):
     try:
-        from jwt import encode
         from cryptography.exceptions import UnsupportedAlgorithm
         from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
         from cryptography.hazmat.primitives.serialization import load_pem_private_key
@@ -67,62 +68,131 @@ def sign_assertion(config, token_url):
     if not isinstance(private_key, RSAPrivateKey) or private_key.key_size < 2048:
         raise ImportError("Use the RSA private PEM matching the app's public key (at least 2048 bits).")
 
+    return private_key
+
+
+def sign_assertion(config, token_url, private_key):
+    from jwt import encode
+
     client = config["client_id"]
     claims = {"iss": client, "sub": client, "aud": token_url, "exp": int(time.time()) + 300,
               "jti": uuid4().hex}
     return encode(claims, private_key, algorithm="RS256", headers={"kid": config["key_id"]})
 
 
+class DPoP:
+    """Keep the per-run proof key and the Okta API nonce in memory."""
+
+    def __init__(self):
+        from cryptography.hazmat.primitives.asymmetric.rsa import generate_private_key
+        from jwt.algorithms import RSAAlgorithm
+
+        self.key = generate_private_key(public_exponent=65537, key_size=2048)
+        self.public_jwk = RSAAlgorithm.to_jwk(self.key.public_key(), as_dict=True)
+        self.api_nonce = None
+
+    def headers(self, method, url, *, nonce=None, token=None):
+        from jwt import encode
+
+        uri = urlsplit(url)._replace(query="", fragment="").geturl()
+        claims = {"htm": method, "htu": uri, "iat": int(time.time()), "jti": uuid4().hex}
+        if nonce:
+            claims["nonce"] = nonce
+        if token is not None:
+            claims["ath"] = urlsafe_b64encode(sha256(token.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+        proof = encode(claims, self.key, algorithm="RS256", headers={"typ": "dpop+jwt", "jwk": self.public_jwk})
+        return {"DPoP": proof}
+
+    def call(self, method, url, *, authorization, **kwargs):
+        token = authorization.removeprefix("DPoP ")
+        response_headers = {}
+        for attempt in range(2):
+            try:
+                result = call(method, url, authorization=authorization, oauth_errors=True,
+                              request_headers=self.headers(method, url, nonce=self.api_nonce, token=token),
+                              response_headers=response_headers, **kwargs)
+            except ApiError as error:
+                if attempt or error.status != 401 or error.oauth_error != "use_dpop_nonce" or not error.dpop_nonce:
+                    raise
+                self.api_nonce = error.dpop_nonce
+            else:
+                self.api_nonce = next(
+                    (value for name, value in response_headers.items() if name.lower() == "dpop-nonce"),
+                    self.api_nonce,
+                )
+                return result
+
+
+def raise_token_error(error):
+    checks = {
+        "invalid_client": "Check the API Services client ID, registered public-key ID, and matching private PEM.",
+        "invalid_scope": "In the app’s Okta API Scopes tab, verify grants for " + ", ".join(SCOPES) + ".",
+        "unauthorized_client": "Check that the app is enabled and supports Client Credentials with Public key/Private key.",
+        "unsupported_grant_type": "Use the API Services app and the Okta org authorization server.",
+        "invalid_grant": "Check the org URL, signing key, and workstation clock.",
+        "invalid_request": "Check the org URL and the API Services app’s client authentication method.",
+        "invalid_dpop_proof": "Okta rejected the DPoP proof. Check the tenant URL and workstation clock.",
+        "use_dpop_nonce": "Okta did not accept the nonce retry. Check the tenant URL and workstation clock.",
+        "access_denied": "Check whether the org permits token requests from this API Services app.",
+    }
+    code = error.oauth_error
+    request_id = error.request_id
+    context = []
+    if isinstance(code, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,47}|E[0-9]{7}", code):
+        context.append(f"error {code}")
+    else:
+        code = None
+        response_type = error.response_type
+        if not response_type or not re.fullmatch(r"JSON|[a-z]+/[a-z0-9.+-]+", response_type):
+            response_type = "unknown format"
+        context.append(f"no OAuth error code in the response ({response_type})")
+    if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", request_id):
+        context.append(f"Okta request ID {request_id}")
+    hint = checks.get(code, "Check the base Okta org URL and look up this request in the Okta System Log.")
+    details = ". ".join(context)
+    raise ImportError(f"{error}. {details}. {hint}") from None
+
+
 def request_token(config):
     token_url = config["okta_org"] + "/oauth2/v1/token"
-    assertion = sign_assertion(config, token_url)
-    try:
-        response = call("POST", token_url, form={
-            "grant_type": "client_credentials",
-            "scope": " ".join(SCOPES),
-            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
-            "client_assertion": assertion,
-        }, oauth_errors=True)
-    except ApiError as error:
-        if error.status in (400, 401, 403):
-            checks = {
-                "invalid_client": "Check the API Services client ID, registered public-key ID, and matching private PEM.",
-                "invalid_scope": "In the app’s Okta API Scopes tab, verify grants for " + ", ".join(SCOPES) + ".",
-                "unauthorized_client": "Check that the app is enabled and supports Client Credentials with Public key/Private key.",
-                "unsupported_grant_type": "Use the API Services app and the Okta org authorization server.",
-                "invalid_grant": "Check the org URL, signing key, and workstation clock.",
-                "invalid_request": "Check the org URL and the API Services app’s client authentication method.",
-                "invalid_dpop_proof": "This app requires DPoP proof. The lab currently uses bearer tokens.",
-                "use_dpop_nonce": "Okta requires a DPoP proof with a server nonce. The lab currently uses bearer tokens.",
-                "access_denied": "Check whether the org permits token requests from this API Services app.",
-            }
-            code = error.oauth_error
-            request_id = error.request_id
-            context = []
-            if isinstance(code, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,47}|E[0-9]{7}", code):
-                context.append(f"error {code}")
-            else:
-                code = None
-                response_type = error.response_type
-                if not response_type or not re.fullmatch(r"JSON|[a-z]+/[a-z0-9.+-]+", response_type):
-                    response_type = "unknown format"
-                context.append(f"no OAuth error code in the response ({response_type})")
-            if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", request_id):
-                context.append(f"Okta request ID {request_id}")
-            hint = checks.get(code, "Check the base Okta org URL and look up this request in the Okta System Log.")
-            raise ImportError(f"{error}. {'; '.join(context)}. {hint}") from None
-        raise
+    signing_key = load_signing_key(config)
+    dpop = None
+    nonce = None
+    for attempt in range(3):
+        try:
+            headers = dpop.headers("POST", token_url, nonce=nonce) if dpop else None
+            response = call("POST", token_url, form={
+                "grant_type": "client_credentials",
+                "scope": " ".join(SCOPES),
+                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                "client_assertion": sign_assertion(config, token_url, signing_key),
+            }, oauth_errors=True, request_headers=headers)
+        except ApiError as error:
+            if attempt < 2 and error.status in (400, 401):
+                if dpop is None and error.oauth_error == "invalid_dpop_proof":
+                    dpop = DPoP()
+                    continue
+                if error.oauth_error == "use_dpop_nonce" and error.dpop_nonce and nonce is None:
+                    dpop = dpop or DPoP()
+                    nonce = error.dpop_nonce
+                    continue
+            if error.status in (400, 401, 403):
+                raise_token_error(error)
+            raise
+        else:
+            break
 
-    if not isinstance(response, dict) or str(response.get("token_type")).lower() != "bearer":
-        raise ImportError("Okta did not return a bearer token.")
+    expected_type = "DPoP" if dpop else "Bearer"
+    if not isinstance(response, dict) or str(response.get("token_type")).lower() != expected_type.lower():
+        raise ImportError(f"Okta did not return the expected {expected_type} token.")
     token = response.get("access_token")
-    if not isinstance(token, str) or not token or any(char.isspace() for char in token):
+    if not isinstance(token, str) or not token or not token.isascii() or any(char.isspace() for char in token):
         raise ImportError("Okta returned an invalid access token.")
     granted = response.get("scope")
     if granted is not None:
         if not isinstance(granted, str) or not set(SCOPES).issubset(granted.split()):
             raise ImportError("Okta returned fewer scopes than requested. Check the app’s scope grants.")
-    return response
+    return response, dpop
 
 
 def main():
@@ -131,13 +201,16 @@ def main():
                         help="OAuth settings JSON (default: secrets/okta.json)")
     parser.add_argument("--print-token", action="store_true", help="Write the bearer token to stdout for a local consumer")
     args = parser.parse_args()
-    response = request_token(load_config(args.okta_config))
+    response, dpop = request_token(load_config(args.okta_config))
     if args.print_token:
+        if dpop:
+            raise ImportError("Use provision_okta.py for DPoP. The token requires its in-process proof key.")
         print(response["access_token"])
     else:
         lifetime = response.get("expires_in")
+        mode = " DPoP" if dpop else ""
         expiry = f" ({lifetime}s)" if isinstance(lifetime, int) else ""
-        print(f"OKTA_TOKEN_OK{expiry}")
+        print(f"OKTA_TOKEN_OK{mode}{expiry}")
         print("SCOPES " + " ".join(SCOPES))
 
 
