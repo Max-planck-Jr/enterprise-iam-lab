@@ -17,6 +17,14 @@ docker compose up --wait --wait-timeout 600
 
 Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](http://127.0.0.1:8080/midpoint/) to sign in. The [local installation guide](docs/local-installation.md) has the setup values and verification commands. Use your Okta Workforce demo org for the [governed provisioning walkthrough](docs/okta-provisioning.md). The Entra ID integration is a later milestone.
 
+## Start already-created containers without recreating them:
+
+Run these commands with Docker running and Python 3 available.
+
+```sh
+docker compose start
+```
+
 ## Start here
 
 | Document | What it covers |
