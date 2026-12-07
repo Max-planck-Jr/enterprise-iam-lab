@@ -34,7 +34,8 @@ docker compose start
 | [Scheduled HR intake](docs/hr-sync.md) | Identity intake, optional profile updates, and Windows scheduling |
 | [Joiner policy](docs/joiner-policy.md) | Activation, automatic Finance request submission, and owner approval |
 | [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
-| [Employee portal](docs/employee-portal.md) | Okta OIDC sign-in and the Finance access demo |
+| [Employee portal](docs/employee-portal.md) | NovaBank OIDC setup, group assignment, dashboard tile, and Finance access demo |
+| [Integrate a web app with Okta](docs/okta-app-integration.md) | Choosing OIDC, SAML, or a catalog integration and configuring SSO and group access |
 | [Architecture](docs/architecture.md) | Component ownership, deployment boundaries, and labeled integration paths |
 | [Workforce lifecycle](docs/workforce-lifecycle.md) | Joiner approvals, mover access transitions, leaver revocation, and expected audit evidence |
 | [Implementation roadmap](docs/roadmap.md) | Delivery order, Phase 1 prerequisites, and acceptance criteria for each milestone |
