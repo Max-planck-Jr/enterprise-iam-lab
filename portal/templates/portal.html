@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NovaBank Employee Portal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}">
+</head>
+<body>
+  <header>
+    <a class="brand" href="{{ url_for('home') }}">NovaBank</a>
+    {% if person %}
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf" value="{{ session.logout_token }}">
+      <button type="submit">Sign out of portal</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>
+    {% if message %}
+    <h1>Access unavailable</h1>
+    <p role="alert">{{ message }}</p>
+    <a class="button" href="{{ url_for('home') }}">Return to portal</a>
+    {% elif report %}
+    <h1>Finance Reporting</h1>
+    <p>These are sample figures for the NovaBank lab.</p>
+    <table>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Demo value</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Reports reviewed</th><td>12</td></tr>
+        <tr><th scope="row">Open exceptions</th><td>2</td></tr>
+      </tbody>
+    </table>
+    {% else %}
+    <h1>Employee Portal</h1>
+    {% if person %}
+    <p>Welcome, {{ person.name }}.</p>
+    <section>
+      <h2>Finance Reporting</h2>
+      <p>View the sample financial report.</p>
+      <a class="button" href="{{ url_for('finance') }}">Open report</a>
+    </section>
+    {% else %}
+    <p>Use your NovaBank Okta account to sign in.</p>
+    <a class="button" href="{{ url_for('login') }}">Sign in with Okta</a>
+    {% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>

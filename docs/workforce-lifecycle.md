@@ -6,7 +6,7 @@
 
 The [current local walkthrough](joiner-policy.md) imports a disabled identity. A lab operator checks the start date, activates the identity, and applies the Workforce Baseline. The separate Finance request command checks the OrangeHRM subunit and submits the request when invoked. The Finance owner approves or rejects the resulting case in midPoint.
 
-The [Okta provisioning walkthrough](okta-provisioning.md) stages the demo account and assigns groups based on effective midPoint roles. The target workflow below also includes account activation and application enforcement.
+The [Okta provisioning walkthrough](okta-provisioning.md) stages the demo account and assigns groups based on effective midPoint roles. The [employee portal walkthrough](employee-portal.md) shows manual Okta activation, sign-in, and group-based application enforcement.
 
 ```mermaid
 sequenceDiagram

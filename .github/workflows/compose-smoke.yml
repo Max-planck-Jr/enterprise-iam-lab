@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - compose.yaml
+      - compose.portal.yaml
+      - portal/**
+      - tests/verify_portal.py
       - .env.example
       - .gitattributes
       - infrastructure/midpoint/**
@@ -25,6 +28,9 @@ on:
   pull_request:
     paths:
       - compose.yaml
+      - compose.portal.yaml
+      - portal/**
+      - tests/verify_portal.py
       - .env.example
       - .gitattributes
       - infrastructure/midpoint/**
@@ -70,6 +76,19 @@ jobs:
           docker compose config --quiet
           docker compose up --wait --wait-timeout 520
 
+      - name: Verify signed portal login and run the portal container
+        run: |
+          "$RUNNER_TEMP/okta-venv/bin/python" -m pip install -r portal/requirements.txt
+          "$RUNNER_TEMP/okta-venv/bin/python" tests/verify_portal.py
+          mkdir -p secrets
+          cat > secrets/portal.env <<'EOF'
+          PORTAL_OKTA_ORG=https://demo.okta.example
+          PORTAL_OKTA_CLIENT_ID=fixture
+          PORTAL_OKTA_CLIENT_SECRET=fixture
+          EOF
+          docker compose -f compose.yaml -f compose.portal.yaml up -d --build --wait portal
+          curl -fsS --max-time 10 http://localhost:8082/healthz
+
       - name: Verify the OrangeHRM installer and midPoint administrator
         run: |
           curl -fsSL --max-time 30 http://127.0.0.1:8081/installer/ -o /dev/null
@@ -107,7 +126,7 @@ jobs:
 
       - name: Recreate containers and verify persistent startup
         run: |
-          docker compose down
+          docker compose -f compose.yaml -f compose.portal.yaml down
           python3 scripts/setup.py
           docker compose up --wait --wait-timeout 420
 
@@ -124,4 +143,9 @@ jobs:
           fi
       - name: Remove CI containers and volumes
         if: always()
-        run: docker compose down --volumes
+        run: |
+          if [ -f secrets/portal.env ]; then
+            docker compose -f compose.yaml -f compose.portal.yaml down --volumes
+          else
+            docker compose down --volumes
+          fi

@@ -2,7 +2,7 @@
 
 NovaBank is a fictional bank used to demonstrate how an enterprise decides, grants, reviews, and revokes access. The lab follows a workforce identity from an OrangeHRM record through governance in midPoint to accounts and entitlements in Okta Workforce, Active Directory, Microsoft Entra ID, and downstream applications.
 
-**Status:** Local OrangeHRM intake, profile synchronization, Finance Reporting approval, and Okta account staging and group assignment are implemented. The architecture and lifecycle diagrams also show planned integrations.
+**Status:** Local OrangeHRM intake, profile synchronization, Finance Reporting approval, Okta account staging and group assignment, and the OIDC employee portal are implemented. The architecture and lifecycle diagrams also show planned integrations.
 
 ## Run the local lab
 
@@ -34,6 +34,7 @@ docker compose start
 | [Scheduled HR intake](docs/hr-sync.md) | Identity intake, optional profile updates, and Windows scheduling |
 | [Joiner policy](docs/joiner-policy.md) | Activation, automatic Finance request submission, and owner approval |
 | [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
+| [Employee portal](docs/employee-portal.md) | Okta OIDC sign-in and the Finance access demo |
 | [Architecture](docs/architecture.md) | Component ownership, deployment boundaries, and labeled integration paths |
 | [Workforce lifecycle](docs/workforce-lifecycle.md) | Joiner approvals, mover access transitions, leaver revocation, and expected audit evidence |
 | [Implementation roadmap](docs/roadmap.md) | Delivery order, Phase 1 prerequisites, and acceptance criteria for each milestone |
@@ -42,6 +43,6 @@ docker compose start
 
 Create a Finance employee in OrangeHRM, import their profile, and enable the midPoint identity after checking the start date. Run the separate Finance request command to find eligible employees by subunit and open their approval cases. The Finance owner reviews each case in midPoint. Approval assigns the midPoint role.
 
-Follow the [joiner walkthrough](docs/joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) for the exact commands. Automatic execution requires scheduling the Finance command separately from the HR intake task. The [Okta provisioning command](docs/okta-provisioning.md) uses a local PEM to obtain a short-lived access token, stages one eligible employee, and adds the groups backed by granted midPoint roles. Account activation and application access are later milestones.
+Follow the [joiner walkthrough](docs/joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) for the exact commands. Automatic execution requires scheduling the Finance command separately from the HR intake task. The [Okta provisioning command](docs/okta-provisioning.md) uses a local PEM to obtain a short-lived access token, stages one eligible employee, and adds the groups backed by granted midPoint roles. Activate the synthetic Okta user and follow the [employee portal guide](docs/employee-portal.md) to verify sign-in and Finance access before and after approval.
 
 Use Mermaid code fences in the Markdown source so diagrams render in GitHub and can be reviewed alongside changes to the design.
