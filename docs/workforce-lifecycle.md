@@ -36,6 +36,8 @@ The employee portal is approved once through a standing policy. The Finance role
 
 ## Mover and segregation of duties
 
+The [Finance mover walkthrough](mover.md) removes Finance Reporting after a confirmed transfer and preserves Workforce Baseline. The diagram below also shows the planned checks for granting a conflicting destination role.
+
 ```mermaid
 flowchart TD
     H["Effective HR transfer"] --> M["Recalculate access and remove obsolete roles"]

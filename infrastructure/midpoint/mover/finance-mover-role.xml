@@ -1,0 +1,83 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
+      xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
+      oid="1af6af43-b96f-4157-a25f-348f5d408d5d">
+    <name>novabank-finance-mover</name>
+    <description>Remove Finance Reporting member assignments from eligible HR identities.</description>
+    <displayName>NovaBank Finance Mover</displayName>
+    <authorization>
+        <name>finance-mover-rest</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#getObject</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#searchObjects</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#modifyObject</action>
+    </authorization>
+    <authorization>
+        <name>finance-mover-read-users</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:"</q:text>
+            </filter>
+        </object>
+        <item>employeeNumber</item>
+        <item>emailAddress</item>
+        <item>assignment</item>
+        <item>activation/effectiveStatus</item>
+        <item>roleMembershipRef</item>
+    </authorization>
+    <authorization>
+        <name>finance-mover-read-target</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#get</action>
+        <object>
+            <type>RoleType</type>
+            <filter>
+                <q:text>. inOid ("0a3899b1-bb32-431f-8c11-88c66f2e9ace")</q:text>
+            </filter>
+        </object>
+    </authorization>
+    <authorization>
+        <name>finance-mover-read-cases</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object>
+            <type>CaseType</type>
+            <filter>
+                <q:text>targetRef matches (oid = "0a3899b1-bb32-431f-8c11-88c66f2e9ace")</q:text>
+            </filter>
+        </object>
+        <item>objectRef</item>
+        <item>targetRef</item>
+        <item>state</item>
+        <item>outcome</item>
+    </authorization>
+    <authorization>
+        <name>finance-mover-unassign</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#unassign</action>
+        <phase>request</phase>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:" and activation/effectiveStatus = "enabled"</q:text>
+            </filter>
+        </object>
+        <target>
+            <type>RoleType</type>
+            <filter>
+                <q:text>. inOid ("0a3899b1-bb32-431f-8c11-88c66f2e9ace")</q:text>
+            </filter>
+        </target>
+        <relation>org:default</relation>
+    </authorization>
+    <authorization>
+        <name>finance-mover-execution</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>execution</phase>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:" and activation/effectiveStatus = "enabled"</q:text>
+            </filter>
+        </object>
+        <item>assignment</item>
+    </authorization>
+</role>

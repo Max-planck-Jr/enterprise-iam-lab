@@ -34,6 +34,7 @@ docker compose start
 | [Scheduled HR intake](docs/hr-sync.md) | Identity intake, optional profile updates, and Windows scheduling |
 | [Joiner policy](docs/joiner-policy.md) | Activation, automatic Finance request submission, and owner approval |
 | [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
+| [Finance mover](docs/mover.md) | Verify an HR transfer, remove Finance access, and retain the portal baseline |
 | [Leaver revocation](docs/leaver.md) | Effective HR termination, midPoint disablement, and Okta access revocation |
 | [Employee portal](docs/employee-portal.md) | NovaBank OIDC setup, group assignment, dashboard tile, and Finance access demo |
 | [Integrate a web app with Okta](docs/okta-app-integration.md) | Choosing OIDC, SAML, or a catalog integration and configuring SSO and group access |

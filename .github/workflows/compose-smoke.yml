@@ -17,6 +17,8 @@ on:
       - scripts/finance_requests.py
       - scripts/provision_okta.py
       - scripts/revoke_employee.py
+      - scripts/move_employee.py
+      - tests/verify_mover.py
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
@@ -43,6 +45,8 @@ on:
       - scripts/finance_requests.py
       - scripts/provision_okta.py
       - scripts/revoke_employee.py
+      - scripts/move_employee.py
+      - tests/verify_mover.py
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
@@ -134,6 +138,13 @@ jobs:
           source .env
           set +a
           python3 tests/verify_leaver.py --midpoint
+
+      - name: Verify the Finance transfer and scoped midPoint unassignment
+        run: |
+          set -a
+          source .env
+          set +a
+          python3 tests/verify_mover.py --midpoint
 
       - name: Recreate containers and verify persistent startup
         run: |
