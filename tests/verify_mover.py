@@ -30,6 +30,35 @@ def verify_contract():
         else:
             raise AssertionError("A different HR subunit was accepted.")
 
+    oid = "8d1480d5-0d25-48cf-9644-c8e0cb1abc72"
+    baseline_ref = {"oid": BASELINE_OID}
+    finance_ref = {"oid": FINANCE_OID}
+    owner_ref = {"oid": FINANCE_OID, "relation": "org:owner"}
+    person = {
+        "oid": oid, "employeeNumber": "orangehrm-local:7", "activation": {"effectiveStatus": "enabled"},
+        "assignment": [{"@id": 1, "targetRef": baseline_ref}, {"@id": 2, "targetRef": finance_ref},
+                       {"@id": 3, "targetRef": owner_ref}],
+        "roleMembershipRef": [baseline_ref, finance_ref, owner_ref],
+    }
+    current = {**person, "assignment": [person["assignment"][0], person["assignment"][2]],
+               "roleMembershipRef": [baseline_ref, owner_ref]}
+    with patch("move_employee.finance_cases", return_value=[{"state": "open"}]), \
+            patch("move_employee.call") as midpoint_write:
+        try:
+            remove_midpoint_finance("http://midpoint.example/users", "fixture", person, True)
+        except ImportError as error:
+            assert "open Finance approval" in str(error)
+        else:
+            raise AssertionError("The mover accepted an open Finance case.")
+        midpoint_write.assert_not_called()
+    with patch("move_employee.finance_cases", return_value=[]), \
+            patch("move_employee.find_user", return_value=current), \
+            patch("move_employee.call") as midpoint_write, redirect_stdout(io.StringIO()):
+        remove_midpoint_finance("http://midpoint.example/users", "fixture", person, True)
+        delta = midpoint_write.call_args.kwargs["payload"]["objectModification"]["itemDelta"]
+        assert delta["modificationType"] == "delete"
+        assert delta["value"] == [{"@type": "c:AssignmentType", "@id": 2}]
+
     memberships = {"baseline", "finance", "outside-lab"}
     writes = []
 
