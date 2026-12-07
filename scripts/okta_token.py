@@ -5,6 +5,7 @@ import getpass
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import time
 from urllib.parse import urlsplit
@@ -91,12 +92,25 @@ def request_token(config):
                 "unsupported_grant_type": "Use the API Services app and the Okta org authorization server.",
                 "invalid_grant": "Check the org URL, signing key, and workstation clock.",
                 "invalid_request": "Check the org URL and the API Services app’s client authentication method.",
+                "invalid_dpop_proof": "This app requires DPoP proof. The lab currently uses bearer tokens.",
+                "use_dpop_nonce": "Okta requires a DPoP proof with a server nonce. The lab currently uses bearer tokens.",
                 "access_denied": "Check whether the org permits token requests from this API Services app.",
             }
             code = error.oauth_error
-            if isinstance(code, str) and code in checks:
-                raise ImportError(f"{error} ({code}). {checks[code]}") from None
-            raise ImportError(f"{error}. Check the org URL, client ID, registered key ID, and scope grants.") from None
+            request_id = error.request_id
+            context = []
+            if isinstance(code, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,47}|E[0-9]{7}", code):
+                context.append(f"error {code}")
+            else:
+                code = None
+                response_type = error.response_type
+                if not response_type or not re.fullmatch(r"JSON|[a-z]+/[a-z0-9.+-]+", response_type):
+                    response_type = "unknown format"
+                context.append(f"no OAuth error code in the response ({response_type})")
+            if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", request_id):
+                context.append(f"Okta request ID {request_id}")
+            hint = checks.get(code, "Check the base Okta org URL and look up this request in the Okta System Log.")
+            raise ImportError(f"{error}. {'; '.join(context)}. {hint}") from None
         raise
 
     if not isinstance(response, dict) or str(response.get("token_type")).lower() != "bearer":

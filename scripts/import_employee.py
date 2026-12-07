@@ -21,9 +21,11 @@ class ImportError(RuntimeError):
 
 
 class ApiError(ImportError):
-    def __init__(self, method, url, status, *, oauth_error=None):
+    def __init__(self, method, url, status, *, oauth_error=None, request_id=None, response_type=None):
         self.status = status
         self.oauth_error = oauth_error
+        self.request_id = request_id
+        self.response_type = response_type
         super().__init__(f"{method} {urlsplit(url).path}: HTTP {status}")
 
 
@@ -56,15 +58,22 @@ def call(method, url, *, authorization=None, payload=None, form=None, expected=(
     except HTTPError as error:
         with error:
             if error.code not in expected:
+                if not oauth_errors:
+                    raise ApiError(method, url, error.code) from None
+                headers = error.headers or {}
+                response_type = headers.get("Content-Type", "").partition(";")[0].strip().lower()
+                try:
+                    result = json.loads(error.read(8192))
+                except (ValueError, OSError):
+                    result = None
                 oauth_error = None
-                if oauth_errors:
-                    try:
-                        result = json.loads(error.read(8192))
-                    except (ValueError, OSError):
-                        result = None
-                    if isinstance(result, dict):
-                        oauth_error = result.get("error")
-                raise ApiError(method, url, error.code, oauth_error=oauth_error) from None
+                if isinstance(result, dict):
+                    response_type = "JSON"
+                    oauth_error = result.get("error") or result.get("errorCode")
+                raise ApiError(
+                    method, url, error.code, oauth_error=oauth_error,
+                    request_id=headers.get("X-Okta-Request-Id"), response_type=response_type,
+                ) from None
     except (TimeoutError, URLError) as error:
         raise ImportError(f"{method} {urlsplit(url).path}: connection failed") from error
 

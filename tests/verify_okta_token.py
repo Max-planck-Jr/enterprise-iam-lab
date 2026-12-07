@@ -86,15 +86,29 @@ def main():
             else:
                 raise AssertionError("A partial token scope was accepted.")
         assert len(received_ids) == 3
-        for error_code, expected in (("invalid_scope", "(invalid_scope)"), ("invalid_client", "(invalid_client)"),
-                                     (["unknown"], "Check the org URL")):
-            body = json.dumps({"error": error_code, "error_description": "private-fixture"}).encode()
-            failure = HTTPError(endpoint, 400, "Bad Request", {}, io.BytesIO(body))
+        failures = (
+            ({"error": "invalid_scope"}, "error invalid_scope"),
+            ({"error": "invalid_client"}, "error invalid_client"),
+            ({"error": "invalid_dpop_proof"}, "This app requires DPoP"),
+            ({"errorCode": "E0000001"}, "error E0000001"),
+            ({"error": ["unknown"]}, "no OAuth error code in the response (JSON)"),
+            (None, "no OAuth error code in the response (text/html)"),
+        )
+        for payload, expected in failures:
+            if payload is None:
+                body = b"<html>private-fixture</html>"
+                response_type = "text/html"
+            else:
+                body = json.dumps({**payload, "error_description": "private-fixture"}).encode()
+                response_type = "application/json"
+            headers = {"Content-Type": response_type, "X-Okta-Request-Id": "fixture-request-123"}
+            failure = HTTPError(endpoint, 400, "Bad Request", headers, io.BytesIO(body))
             with patch.object(HTTP, "open", side_effect=failure):
                 try:
                     okta_token.request_token(okta_token.load_config(config_path))
                 except ImportError as error:
                     assert expected in str(error) and "private-fixture" not in str(error)
+                    assert "Okta request ID fixture-request-123" in str(error)
                 else:
                     raise AssertionError("A failed token request was accepted.")
     print("Okta OAuth checks passed for RSA signing, scope validation and provisioning handoff.")
