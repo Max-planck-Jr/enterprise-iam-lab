@@ -43,9 +43,24 @@ flowchart TD
    Copy-Item okta.example.json secrets/okta.json
    ```
 
+   If you already use a `.venv` on Windows, run Python through it directly. The quoted path and PowerShell call operator also work when the repository path contains spaces.
+
+   ```powershell
+   & '.\.venv\Scripts\python.exe' -m pip install -r requirements-okta.txt
+   ```
+
+   Use `& '.\.venv\Scripts\python.exe'` in place of `python` in the commands below.
+
    On Bash, use `python3`, `mkdir -p secrets`, and `cp okta.example.json secrets/okta.json`.
 
 5. Fill in `secrets/okta.json` with your demo org URL, API Services client ID, the registered public key's **Key ID** (`kid`), and the two group IDs. Set `private_key_file` to your matching **RSA private PEM**. Either place it at `secrets/okta-private.pem` and keep the sample value, or use its existing absolute path. In Windows JSON paths, forward slashes work, for example `C:/keys/okta-private.pem`. Relative paths are resolved from the JSON file. The `secrets/` directory and PEM files are ignored by Git.
+
+   | JSON field | Value |
+   | --- | --- |
+   | `baseline_group_id` | Okta ID of `NOVABANK-WORKFORCE-BASELINE` |
+   | `finance_group_id` | Okta ID of `NOVABANK-FINANCE-REPORTING` |
+
+   Set these two group IDs once per demo tenant and reuse them for each employee.
 
 ### Verify OAuth independently
 
@@ -53,9 +68,9 @@ flowchart TD
 python scripts/okta_token.py
 ```
 
-The helper signs a fresh client assertion with the private PEM and exchanges it for an access token at your org's `/oauth2/v1/token` endpoint. A successful check prints `OKTA_TOKEN_OK`, the reported lifetime, and the scopes. The provisioning command calls the same helper and uses the token in memory. An encrypted PEM prompts for a passphrase or reads `NOVABANK_OKTA_KEY_PASSWORD`. [Okta client credentials flow](https://developer.okta.com/docs/guides/implement-oauth-for-okta-serviceapp/-/main/#get-an-access-token)
+The helper signs a fresh client assertion with the private PEM and exchanges it for an access token at your org's `/oauth2/v1/token` endpoint. A successful check prints `OKTA_TOKEN_OK`, the reported lifetime, and the scopes. The provisioning command calls the same helper and uses the token in memory. Running the standalone check is optional. An encrypted PEM prompts for a passphrase or reads `NOVABANK_OKTA_KEY_PASSWORD`. [Okta client credentials flow](https://developer.okta.com/docs/guides/implement-oauth-for-okta-serviceapp/-/main/#get-an-access-token)
 
-If Okta rejects the token request, use the code printed by the helper. For `invalid_scope`, check the four grants in the app’s **Okta API Scopes** tab. For `invalid_client`, verify the API Services **Client ID**, registered public key ID, and matching private PEM. For `unauthorized_client`, verify that the app is enabled and uses **Client Credentials** with **Public key/Private key** authentication. The helper prints the error code and Okta request ID when available. If it reports an HTML response, check that `okta_org` is the tenant's base URL, such as `https://your-demo-org.okta.com`, rather than the `-admin` console URL. If the app requires **DPoP**, the helper generates a separate proof key in memory, handles Okta's nonce challenge, and reports `OKTA_TOKEN_OK DPoP`. Provisioning uses the same key to sign individual Okta API requests. If a DPoP error persists after the automatic retry, check the tenant URL and synchronize the workstation clock. [Okta DPoP for Okta APIs](https://developer.okta.com/docs/guides/dpop/oktaresourceserver/main/) [Find the request in the Okta System Log](https://support.okta.com/help/s/article/how-to-find-x-okta-request-id?language=en_US) If the token check succeeds and the provisioning API returns HTTP 403, check the app's delegated admin role and its resource set.
+If the app requires **DPoP**, the helper generates a separate proof key in memory, handles Okta's nonce challenge, and reports `OKTA_TOKEN_OK DPoP`. Provisioning uses the same key during its run to sign each Okta API request. [Okta DPoP for Okta APIs](https://developer.okta.com/docs/guides/dpop/oktaresourceserver/main/)
 
 ## Run the joiner demo
 
@@ -66,12 +81,35 @@ If Okta rejects the token request, use the code printed by the helper. For `inva
    python scripts/provision_okta.py --employee 7
    ```
 
-   The command uses `secrets/okta.json` by default and prompts for the midPoint service password. Use `--okta-config <file>` for another local configuration, or inject `NOVABANK_OKTA_EXPORT_PASSWORD` for unattended runs.
+   The command uses `secrets/okta.json` by default and prompts for the password set in midPoint for `okta-export.service`. Use `--okta-config <file>` for another local configuration, or inject `NOVABANK_OKTA_EXPORT_PASSWORD` for unattended runs.
 
-3. Run the same command with `--apply`. In **Directory → People**, verify that the account is staged and has the baseline group. A pending Finance request yields only the baseline group. The Okta `employeeNumber` is the stable correlation key, for example `orangehrm-local:7`. The work email is the initial login. Provisioning searches Okta by employee number or login, then verifies an existing match by its Okta user ID. Conflicting matches require operator review.
-4. Sign in to midPoint as the Finance owner and approve the work item. After the Finance Member assignment appears, run the preview again. It should show `ALREADY_MEMBER NOVABANK-WORKFORCE-BASELINE` and `WOULD_ADD NOVABANK-FINANCE-REPORTING`. Run with `--apply` to add the group and verify membership in Okta. A repeat run should show `ALREADY_MEMBER` for both groups.
+3. Review the preview. For a new employee whose Finance role has already been granted, expect:
+
+   ```text
+   WOULD_STAGE orangehrm-local:7
+   WOULD_ADD NOVABANK-WORKFORCE-BASELINE
+   WOULD_ADD NOVABANK-FINANCE-REPORTING
+   ```
+
+   The preview leaves Okta unchanged. Run the same command with `--apply` when the expected groups appear. In **Directory → People**, verify that the account is staged and has the baseline group. A pending Finance request yields only the baseline group. The Okta `employeeNumber` is the stable correlation key, for example `orangehrm-local:7`. The work email is the initial login. Provisioning searches Okta by employee number or login, then verifies an existing match by its Okta user ID. Conflicting matches require operator review.
+4. If the Finance request is still pending, sign in to midPoint as the Finance owner and approve the work item. After the Finance Member assignment appears, run the preview again. It should show `ALREADY_MEMBER NOVABANK-WORKFORCE-BASELINE` and `WOULD_ADD NOVABANK-FINANCE-REPORTING`. Run with `--apply` to add the group and verify membership in Okta. A repeat run should show `ALREADY_MEMBER` for both groups.
 
 If Okta already has this Finance membership while the eligible midPoint employee lacks the role, the command stops for investigation. Account activation, app assignments, profile updates to existing Okta accounts, mover and leaver changes, and scheduled Okta provisioning are later steps. Run `python3 tests/verify_okta_provisioning.py` and `python3 tests/verify_okta_token.py` for local checks with synthetic credentials.
+
+## Troubleshooting
+
+| Result | Check |
+| --- | --- |
+| PowerShell reports `CommandNotFoundException` on a path with spaces | Run the virtual environment's Python with the quoted PowerShell command shown in setup. |
+| `invalid_scope` | Verify the four grants on the app's **Okta API Scopes** tab. |
+| `invalid_client` or `unauthorized_client` | Verify the Client ID, registered public key ID, and matching private PEM. Confirm the app is enabled and uses **Client Credentials** with **Public key/Private key** authentication. |
+| DPoP error after the automatic nonce retry | Verify the tenant URL and synchronize the workstation clock. |
+| Token endpoint returns HTML | Use the tenant's base URL, such as `https://your-demo-org.okta.com`. Omit `-admin` and any path. |
+| `NOT_ELIGIBLE` | Check that the employee exists in midPoint, is effectively enabled, and has **NovaBank Workforce Baseline** with the **Member** relation. |
+| Okta API returns HTTP 403 after a successful token check | Verify the app's delegated admin role and resource set. |
+| An older checkout returns HTTP 400 on `GET /api/v1/users/<encoded-email>` | Pull the latest `main` and rerun the preview. The current version searches by login and verifies matches by Okta user ID. |
+
+For token failures, the helper reports Okta's request ID when available. [Find the request in the Okta System Log](https://support.okta.com/help/s/article/how-to-find-x-okta-request-id?language=en_US)
 
 [Okta Users API](https://developer.okta.com/docs/api/openapi/okta-management/management/tag/User/) · [Okta Groups API](https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Group/)
 

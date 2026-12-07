@@ -2,7 +2,7 @@
 
 NovaBank is a fictional bank used to demonstrate how an enterprise decides, grants, reviews, and revokes access. The lab follows a workforce identity from an OrangeHRM record through governance in midPoint to accounts and entitlements in Okta Workforce, Active Directory, Microsoft Entra ID, and downstream applications.
 
-**Status:** Local OrangeHRM intake, profile synchronization, and Finance Reporting approval are implemented. The architecture and lifecycle diagrams also show planned cloud integrations.
+**Status:** Local OrangeHRM intake, profile synchronization, Finance Reporting approval, and Okta account staging and group assignment are implemented. The architecture and lifecycle diagrams also show planned integrations.
 
 ## Run the local lab
 
@@ -33,6 +33,7 @@ docker compose start
 | [First HR identity import](docs/hr-import.md) | OAuth setup, preview, and stable midPoint correlation |
 | [Scheduled HR intake](docs/hr-sync.md) | Identity intake, optional profile updates, and Windows scheduling |
 | [Joiner policy](docs/joiner-policy.md) | Activation, automatic Finance request submission, and owner approval |
+| [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
 | [Architecture](docs/architecture.md) | Component ownership, deployment boundaries, and labeled integration paths |
 | [Workforce lifecycle](docs/workforce-lifecycle.md) | Joiner approvals, mover access transitions, leaver revocation, and expected audit evidence |
 | [Implementation roadmap](docs/roadmap.md) | Delivery order, Phase 1 prerequisites, and acceptance criteria for each milestone |
