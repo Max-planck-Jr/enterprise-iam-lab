@@ -1,0 +1,8 @@
+{
+  "okta_org": "https://your-demo-org.okta.com",
+  "client_id": "REPLACE_WITH_API_SERVICES_CLIENT_ID",
+  "key_id": "REPLACE_WITH_REGISTERED_PUBLIC_KEY_ID",
+  "private_key_file": "okta-private.pem",
+  "baseline_group_id": "REPLACE_WITH_BASELINE_GROUP_ID",
+  "finance_group_id": "REPLACE_WITH_FINANCE_GROUP_ID"
+}

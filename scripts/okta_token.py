@@ -1,0 +1,122 @@
+"""Obtain an Okta Management API token using the NovaBank API Services app."""
+
+import argparse
+import getpass
+import json
+import os
+from pathlib import Path
+import sys
+import time
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from import_employee import ApiError, ImportError, call
+
+DEFAULT_CONFIG = Path("secrets/okta.json")
+SCOPES = ("okta.users.read", "okta.users.manage", "okta.groups.read", "okta.groups.manage")
+
+
+def okta_origin(url):
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.netloc != parsed.hostname
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+        raise ImportError("Use the HTTPS origin of your Okta demo org.")
+    return f"https://{parsed.hostname}"
+
+
+def load_config(path):
+    path = Path(path)
+    try:
+        config = json.loads(path.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as error:
+        raise ImportError(f"Invalid JSON in {path} (line {error.lineno}).") from None
+    if not isinstance(config, dict):
+        raise ImportError("The Okta configuration must be a JSON object.")
+    for name in ("okta_org", "client_id", "key_id", "private_key_file"):
+        value = config.get(name)
+        if not isinstance(value, str) or not value.strip():
+            raise ImportError(f"Set {name} in the Okta configuration.")
+        config[name] = value.strip()
+    config["okta_org"] = okta_origin(config["okta_org"])
+    config["private_key_file"] = path.parent / config["private_key_file"]
+    return config
+
+
+def sign_assertion(config, token_url):
+    try:
+        from jwt import encode
+        from cryptography.exceptions import UnsupportedAlgorithm
+        from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
+        from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    except ModuleNotFoundError:
+        raise ImportError("Install the Okta dependencies with python -m pip install -r requirements-okta.txt.") from None
+
+    pem = config["private_key_file"].read_bytes()
+    try:
+        try:
+            private_key = load_pem_private_key(pem, password=None)
+        except TypeError:
+            password = os.environ.get("NOVABANK_OKTA_KEY_PASSWORD")
+            if password is None and not sys.stdin.isatty():
+                raise ImportError("Set NOVABANK_OKTA_KEY_PASSWORD for the encrypted private key.")
+            password = password if password is not None else getpass.getpass("Okta PEM passphrase: ")
+            private_key = load_pem_private_key(pem, password=password.encode())
+    except (TypeError, ValueError, UnsupportedAlgorithm):
+        raise ImportError("Could not read the private PEM. Check the key file and its passphrase.") from None
+    if not isinstance(private_key, RSAPrivateKey) or private_key.key_size < 2048:
+        raise ImportError("Use the RSA private PEM matching the app's public key (at least 2048 bits).")
+
+    client = config["client_id"]
+    claims = {"iss": client, "sub": client, "aud": token_url, "exp": int(time.time()) + 300,
+              "jti": uuid4().hex}
+    return encode(claims, private_key, algorithm="RS256", headers={"kid": config["key_id"]})
+
+
+def request_token(config):
+    token_url = config["okta_org"] + "/oauth2/v1/token"
+    assertion = sign_assertion(config, token_url)
+    try:
+        response = call("POST", token_url, form={
+            "grant_type": "client_credentials",
+            "scope": " ".join(SCOPES),
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            "client_assertion": assertion,
+        })
+    except ApiError as error:
+        if error.status in (400, 401, 403):
+            raise ImportError(f"{error}. Check the org URL, client ID, registered key ID, and scope grants.") from None
+        raise
+
+    if not isinstance(response, dict) or str(response.get("token_type")).lower() != "bearer":
+        raise ImportError("Okta did not return a bearer token.")
+    token = response.get("access_token")
+    if not isinstance(token, str) or not token or any(char.isspace() for char in token):
+        raise ImportError("Okta returned an invalid access token.")
+    granted = response.get("scope")
+    if granted is not None:
+        if not isinstance(granted, str) or not set(SCOPES).issubset(granted.split()):
+            raise ImportError("Okta returned fewer scopes than requested. Check the app’s scope grants.")
+    return response
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--okta-config", type=Path, default=DEFAULT_CONFIG,
+                        help="OAuth settings JSON (default: secrets/okta.json)")
+    parser.add_argument("--print-token", action="store_true", help="Write the bearer token to stdout for a local consumer")
+    args = parser.parse_args()
+    response = request_token(load_config(args.okta_config))
+    if args.print_token:
+        print(response["access_token"])
+    else:
+        lifetime = response.get("expires_in")
+        expiry = f" ({lifetime}s)" if isinstance(lifetime, int) else ""
+        print(f"OKTA_TOKEN_OK{expiry}")
+        print("SCOPES " + " ".join(SCOPES))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ImportError, OSError, ValueError) as error:
+        sys.exit(f"Token request stopped: {error}")

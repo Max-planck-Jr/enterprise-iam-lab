@@ -41,6 +41,6 @@ docker compose start
 
 Create a Finance employee in OrangeHRM, import their profile, and enable the midPoint identity after checking the start date. Run the separate Finance request command to find eligible employees by subunit and open their approval cases. The Finance owner reviews each case in midPoint. Approval assigns the midPoint role.
 
-Follow the [joiner walkthrough](docs/joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) for the exact commands. Automatic execution requires scheduling the Finance command separately from the HR intake task. The [Okta provisioning command](docs/okta-provisioning.md) stages one eligible employee and adds the groups backed by granted midPoint roles. Account activation and application access are later milestones.
+Follow the [joiner walkthrough](docs/joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit) for the exact commands. Automatic execution requires scheduling the Finance command separately from the HR intake task. The [Okta provisioning command](docs/okta-provisioning.md) uses a local PEM to obtain a short-lived access token, stages one eligible employee, and adds the groups backed by granted midPoint roles. Account activation and application access are later milestones.
 
 Use Mermaid code fences in the Markdown source so diagrams render in GitHub and can be reviewed alongside changes to the design.

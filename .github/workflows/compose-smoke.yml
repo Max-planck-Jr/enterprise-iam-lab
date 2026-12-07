@@ -13,10 +13,14 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/okta_token.py
+      - requirements-okta.txt
+      - okta.example.json
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
       - tests/verify_okta_provisioning.py
+      - tests/verify_okta_token.py
       - .github/workflows/compose-smoke.yml
   pull_request:
     paths:
@@ -30,10 +34,14 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/okta_token.py
+      - requirements-okta.txt
+      - okta.example.json
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
       - tests/verify_joiner_policy.py
       - tests/verify_okta_provisioning.py
+      - tests/verify_okta_token.py
       - .github/workflows/compose-smoke.yml
   workflow_dispatch:
 
@@ -46,6 +54,12 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Verify the Okta token flow with a synthetic signing key
+        run: |
+          python3 -m venv "$RUNNER_TEMP/okta-venv"
+          "$RUNNER_TEMP/okta-venv/bin/python" -m pip install -r requirements-okta.txt
+          "$RUNNER_TEMP/okta-venv/bin/python" tests/verify_okta_token.py
+
       - name: Generate configuration and start services
         run: |
           python3 scripts/setup.py

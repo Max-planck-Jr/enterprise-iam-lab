@@ -35,26 +35,44 @@ flowchart TD
    | `okta.groups.read` | Verify each configured group |
    | `okta.groups.manage` | Assign membership to an Okta-managed group |
 
-4. Obtain an OAuth access token with those scopes using the service app's client credentials and a signed client assertion. The token endpoint is `https://<demo-org>/oauth2/v1/token`. The [Okta service app guide](https://developer.okta.com/docs/guides/implement-oauth-for-okta-serviceapp/-/main/#get-an-access-token) includes the JWT claims and token request. The script prompts for the token and the midPoint service password with hidden input. For scripted runs, inject `NOVABANK_OKTA_ACCESS_TOKEN` and `NOVABANK_OKTA_EXPORT_PASSWORD` through the process environment.
+4. From the repository root, install the signing dependencies and copy the [settings template](../okta.example.json) once.
+
+   ```powershell
+   python -m pip install -r requirements-okta.txt
+   New-Item -ItemType Directory -Force secrets | Out-Null
+   Copy-Item okta.example.json secrets/okta.json
+   ```
+
+   On Bash, use `python3`, `mkdir -p secrets`, and `cp okta.example.json secrets/okta.json`.
+
+5. Fill in `secrets/okta.json` with your demo org URL, API Services client ID, the registered public key's **Key ID** (`kid`), and the two group IDs. Set `private_key_file` to your matching **RSA private PEM**. Either place it at `secrets/okta-private.pem` and keep the sample value, or use its existing absolute path. In Windows JSON paths, forward slashes work, for example `C:/keys/okta-private.pem`. Relative paths are resolved from the JSON file. The `secrets/` directory and PEM files are ignored by Git.
+
+### Verify OAuth independently
+
+```powershell
+python scripts/okta_token.py
+```
+
+The helper signs a fresh client assertion with the private PEM and exchanges it for a bearer token at your org's `/oauth2/v1/token` endpoint. A successful check prints `OKTA_TOKEN_OK`, the reported lifetime, and the scopes. The provisioning command calls the same helper and uses the token in memory. An encrypted PEM prompts for a passphrase or reads `NOVABANK_OKTA_KEY_PASSWORD`. [Okta client credentials flow](https://developer.okta.com/docs/guides/implement-oauth-for-okta-serviceapp/-/main/#get-an-access-token)
+
+If Okta rejects the token request, check the client ID, key ID, matching PEM, org URL, and app scope grants. If the token check succeeds and the provisioning API returns HTTP 403, check the app's delegated admin role and its resource set.
 
 ## Run the joiner demo
 
 1. Pick a synthetic employee with a work email and run the [HR profile sync](hr-import.md). Follow the [joiner policy walkthrough](joiner-policy.md) to enable the midPoint identity and assign **NovaBank Workforce Baseline**. For the Finance scenario, use a Finance employee whose automatic Finance request awaits the role owner.
-2. Set the org URL, both group IDs, and the OrangeHRM internal employee number. Preview the changes first.
+2. Replace `7` with the OrangeHRM internal employee number and preview the changes.
 
-   ```bash
-   org='https://your-demo-org.okta.com'
-   baseline='REPLACE_WITH_BASELINE_GROUP_ID'
-   finance='REPLACE_WITH_FINANCE_GROUP_ID'
-   employee=7
-
-   python3 scripts/provision_okta.py --okta-org "$org" --employee "$employee" \
-     --baseline-group "$baseline" --finance-group "$finance"
+   ```powershell
+   python scripts/provision_okta.py --employee 7
    ```
+
+   The command uses `secrets/okta.json` by default and prompts for the midPoint service password. Use `--okta-config <file>` for another local configuration, or inject `NOVABANK_OKTA_EXPORT_PASSWORD` for unattended runs.
 
 3. Run the same command with `--apply`. In **Directory → People**, verify that the account is staged and has the baseline group. A pending Finance request yields only the baseline group. The Okta `employeeNumber` is the stable correlation key, for example `orangehrm-local:7`. The work email is the initial login. Existing accounts with a different login or employee number require operator review.
 4. Sign in to midPoint as the Finance owner and approve the work item. After the Finance Member assignment appears, run the preview again. It should show `ALREADY_MEMBER NOVABANK-WORKFORCE-BASELINE` and `WOULD_ADD NOVABANK-FINANCE-REPORTING`. Run with `--apply` to add the group and verify membership in Okta. A repeat run should show `ALREADY_MEMBER` for both groups.
 
-If Okta already has this Finance membership while the eligible midPoint employee lacks the role, the command stops for investigation. Account activation, app assignments, profile updates to existing Okta accounts, mover and leaver changes, and scheduled Okta provisioning are later steps. To test the API contract locally without credentials, run `python3 tests/verify_okta_provisioning.py`.
+If Okta already has this Finance membership while the eligible midPoint employee lacks the role, the command stops for investigation. Account activation, app assignments, profile updates to existing Okta accounts, mover and leaver changes, and scheduled Okta provisioning are later steps. Run `python3 tests/verify_okta_provisioning.py` and `python3 tests/verify_okta_token.py` for local checks with synthetic credentials.
 
 [Okta Users API](https://developer.okta.com/docs/api/openapi/okta-management/management/tag/User/) · [Okta Groups API](https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Group/)
+
+For callers that already supply a bearer token, the command also accepts `--okta-org`, `--baseline-group`, and `--finance-group` together. In that mode it uses `NOVABANK_OKTA_ACCESS_TOKEN` or prompts for the token. The standalone helper accepts `--print-token` for a local consumer that needs the bearer token directly.

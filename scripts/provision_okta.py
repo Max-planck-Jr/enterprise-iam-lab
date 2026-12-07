@@ -7,22 +7,15 @@ import json
 import os
 import re
 import sys
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, urlencode
 
 from finance_requests import FINANCE_OID, as_list, local_name
 from import_employee import ApiError, ImportError, call, find_user, local_settings
+from okta_token import DEFAULT_CONFIG, load_config, okta_origin, request_token
 
 BASELINE_OID = "db6c4769-ad49-4078-af88-aad583408936"
 BASELINE_GROUP = "NOVABANK-WORKFORCE-BASELINE"
 FINANCE_GROUP = "NOVABANK-FINANCE-REPORTING"
-
-
-def okta_origin(url):
-    parsed = urlsplit(url)
-    if (parsed.scheme != "https" or not parsed.hostname or parsed.netloc != parsed.hostname
-            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
-        raise ImportError("Use the HTTPS origin of your Okta demo org.")
-    return f"https://{parsed.hostname}"
 
 
 def person_profile(person, key):
@@ -111,19 +104,32 @@ def provision(api, auth, profile, finance, baseline_group, finance_group, apply)
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--employee", type=int, required=True, help="OrangeHRM internal employee number")
-    parser.add_argument("--okta-org", required=True, help="HTTPS origin of the Okta demo org")
-    parser.add_argument("--baseline-group", required=True, help="NOVABANK-WORKFORCE-BASELINE group ID")
-    parser.add_argument("--finance-group", required=True, help="NOVABANK-FINANCE-REPORTING group ID")
+    parser.add_argument("--okta-config", help="OAuth and group settings JSON (default: secrets/okta.json)")
+    parser.add_argument("--okta-org", help="HTTPS origin of the Okta demo org")
+    parser.add_argument("--baseline-group", help="NOVABANK-WORKFORCE-BASELINE group ID")
+    parser.add_argument("--finance-group", help="NOVABANK-FINANCE-REPORTING group ID")
     parser.add_argument("--midpoint-user", default="okta-export.service")
     parser.add_argument("--apply", action="store_true", help="Write to Okta. Default is preview.")
     args = parser.parse_args()
     if args.employee < 1:
         parser.error("--employee must be positive")
-    if len({args.baseline_group, args.finance_group}) != 2 or not all(
-        re.fullmatch(r"[A-Za-z0-9]+", group) for group in (args.baseline_group, args.finance_group)
-    ):
+    config = None
+    manual_settings = any((args.okta_org, args.baseline_group, args.finance_group))
+    if args.okta_config or not manual_settings:
+        if manual_settings:
+            parser.error("--okta-config already supplies the Okta org and groups")
+        config = load_config(args.okta_config or DEFAULT_CONFIG)
+        origin = config["okta_org"]
+        baseline = config.get("baseline_group_id")
+        finance_group = config.get("finance_group_id")
+    else:
+        if not args.okta_org:
+            parser.error("Provide --okta-config or --okta-org with both group IDs")
+        origin = okta_origin(args.okta_org)
+        baseline, finance_group = args.baseline_group, args.finance_group
+    if not all(isinstance(group, str) and re.fullmatch(r"[A-Za-z0-9]+", group)
+               for group in (baseline, finance_group)) or baseline == finance_group:
         parser.error("Provide two distinct Okta group IDs")
-    api = okta_origin(args.okta_org) + "/api/v1"
     _, users_url, _ = local_settings()
     password = os.environ.get("NOVABANK_OKTA_EXPORT_PASSWORD") or getpass.getpass("midPoint export password: ")
     mid_auth = "Basic " + base64.b64encode(f"{args.midpoint_user}:{password}".encode()).decode()
@@ -132,10 +138,13 @@ def main():
     if profile is None:
         print(f"NOT_ELIGIBLE {key} (requires an enabled identity and Workforce Baseline)")
         return
-    token = os.environ.get("NOVABANK_OKTA_ACCESS_TOKEN") or getpass.getpass("Okta OAuth access token: ")
+    if config is not None:
+        token = request_token(config)["access_token"]
+    else:
+        token = os.environ.get("NOVABANK_OKTA_ACCESS_TOKEN") or getpass.getpass("Okta OAuth access token: ")
     if not token.strip():
         parser.error("Provide an Okta OAuth access token")
-    provision(api, f"Bearer {token.strip()}", profile, finance, args.baseline_group, args.finance_group, args.apply)
+    provision(origin + "/api/v1", f"Bearer {token.strip()}", profile, finance, baseline, finance_group, args.apply)
 
 
 if __name__ == "__main__":
