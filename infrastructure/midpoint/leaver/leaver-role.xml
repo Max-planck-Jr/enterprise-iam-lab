@@ -1,0 +1,37 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
+      oid="eb527e11-e1d6-44c9-8687-c3004d664830">
+    <name>novabank-leaver-service</name>
+    <displayName>NovaBank Leaver Service</displayName>
+    <description>REST access to correlate HR identities and update their administrative activation.</description>
+    <authorization>
+        <name>leaver-rest</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#searchObjects</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-rest-3#modifyObject</action>
+    </authorization>
+    <authorization>
+        <name>leaver-read</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:"</q:text>
+            </filter>
+        </object>
+        <item>employeeNumber</item>
+        <item>emailAddress</item>
+        <item>activation/administrativeStatus</item>
+        <item>activation/effectiveStatus</item>
+    </authorization>
+    <authorization>
+        <name>leaver-activation</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <object>
+            <type>UserType</type>
+            <filter>
+                <q:text>employeeNumber startsWith "orangehrm-local:"</q:text>
+            </filter>
+        </object>
+        <item>activation/administrativeStatus</item>
+    </authorization>
+</role>

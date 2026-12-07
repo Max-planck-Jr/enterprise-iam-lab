@@ -51,7 +51,7 @@ For a move from Payment Creator to Payment Approver, the new entitlement require
 
 ## Leaver and revocation
 
-On the effective departure event, midPoint initiates account disablement and managed entitlement removal. Revoke active sessions where supported and reconcile each target against the expected result. Record failed targets for retry or operator follow-up. Any reactivation or continued access is handled as a separate access decision.
+Run the [leaver command](leaver.md) when the OrangeHRM termination becomes effective. It disables the midPoint identity, suspends an active Okta account, requests revocation of Okta sessions and user OAuth tokens, and verifies removal of the two managed groups. Previously issued portal sessions expire on their own timer. Review any partial result before retrying. Handle reactivation through a separate access decision.
 
 ## Demo evidence
 

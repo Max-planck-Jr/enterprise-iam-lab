@@ -12,6 +12,9 @@ from urllib.parse import quote, urlencode
 from finance_requests import FINANCE_OID, as_list, local_name
 from import_employee import ImportError, call, find_user, local_settings
 from okta_token import DEFAULT_CONFIG, load_config, okta_origin, request_token
+from sync_employees import DEFAULT_STATE, lock_state
+
+LIFECYCLE_LOCK = DEFAULT_STATE.with_name("okta-lifecycle")
 
 BASELINE_OID = "db6c4769-ad49-4078-af88-aad583408936"
 BASELINE_GROUP = "NOVABANK-WORKFORCE-BASELINE"
@@ -61,12 +64,16 @@ def find_okta_user(api, auth, profile, request):
     return user
 
 
-def provision(api, auth, profile, finance, baseline_group, finance_group, apply, *, dpop=None):
-    request = dpop.call if dpop else call
+def verify_groups(api, auth, baseline_group, finance_group, request):
     for group_id, name in ((baseline_group, BASELINE_GROUP), (finance_group, FINANCE_GROUP)):
         group = request("GET", f"{api}/groups/{group_id}", authorization=auth)
         if group.get("type") != "OKTA_GROUP" or group.get("profile", {}).get("name") != name:
             raise ImportError(f"The configured group ID is not the expected Okta group {name}.")
+
+
+def provision(api, auth, profile, finance, baseline_group, finance_group, apply, *, dpop=None):
+    request = dpop.call if dpop else call
+    verify_groups(api, auth, baseline_group, finance_group, request)
 
     key = profile["employeeNumber"]
     user = find_okta_user(api, auth, profile, request)
@@ -104,6 +111,12 @@ def provision(api, auth, profile, finance, baseline_group, finance_group, apply,
             raise ImportError("Okta group membership is still unconfirmed. Verify or retry the same employee.")
 
 
+def valid_group_ids(baseline, finance):
+    return baseline != finance and all(
+        isinstance(group, str) and re.fullmatch(r"[A-Za-z0-9]+", group) for group in (baseline, finance)
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--employee", type=int, required=True, help="OrangeHRM internal employee number")
@@ -130,8 +143,7 @@ def main():
             parser.error("Provide --okta-config or --okta-org with both group IDs")
         origin = okta_origin(args.okta_org)
         baseline, finance_group = args.baseline_group, args.finance_group
-    if not all(isinstance(group, str) and re.fullmatch(r"[A-Za-z0-9]+", group)
-               for group in (baseline, finance_group)) or baseline == finance_group:
+    if not valid_group_ids(baseline, finance_group):
         parser.error("Provide two distinct Okta group IDs")
     _, users_url, _ = local_settings()
     password = os.environ.get("NOVABANK_OKTA_EXPORT_PASSWORD") or getpass.getpass("midPoint export password: ")
@@ -156,6 +168,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        with lock_state(LIFECYCLE_LOCK):
+            main()
     except (ImportError, OSError, ValueError, KeyError) as error:
         sys.exit(f"Provisioning stopped: {error}")

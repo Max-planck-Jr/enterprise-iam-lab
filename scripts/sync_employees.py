@@ -36,7 +36,7 @@ def lock_state(path):
                 import fcntl
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as error:
-            raise ImportError("Another process holds the HR sync state lock.") from error
+            raise ImportError(f"Another process holds the {path.name} lock.") from error
         yield
 
 
@@ -62,6 +62,19 @@ def save_tokens(path, state, response):
     state["refresh_token"] = response["refresh_token"]
     write_state(path, state)
     return response["access_token"]
+
+
+def refresh_hr_token(path, state, orange_url):
+    try:
+        response = call("POST", f"{orange_url}/oauth2/token", form={
+            "grant_type": "refresh_token", "client_id": state["client_id"],
+            "refresh_token": state["refresh_token"],
+        })
+    except ApiError as error:
+        if error.status in (400, 401):
+            raise ImportError("OrangeHRM rejected the refresh token. Run authorize again.") from None
+        raise
+    return save_tokens(path, state, response)
 
 
 def employees(orange_url, token, page_size):
@@ -167,16 +180,7 @@ def main():
             password = os.environ.get("NOVABANK_REQUESTER_PASSWORD") or getpass.getpass(
                 "midPoint Finance requester password: ")
             requester = "Basic " + base64.b64encode(f"{args.midpoint_user}:{password}".encode()).decode()
-        try:
-            response = call("POST", f"{orange_url}/oauth2/token", form={
-                "grant_type": "refresh_token", "client_id": state["client_id"],
-                "refresh_token": state["refresh_token"],
-            })
-        except ApiError as error:
-            if error.status in (400, 401):
-                raise ImportError("OrangeHRM rejected the refresh token. Run authorize again.") from None
-            raise
-        token = save_tokens(path, state, response)
+        token = refresh_hr_token(path, state, orange_url)
         if args.command == "request-finance":
             process_finance(orange_url, token, employees(orange_url, token, args.page_size),
                             users_url.rsplit("/", 1)[0], requester, args.subunit_id, args.apply)

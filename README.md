@@ -2,7 +2,7 @@
 
 NovaBank is a fictional bank used to demonstrate how an enterprise decides, grants, reviews, and revokes access. The lab follows a workforce identity from an OrangeHRM record through governance in midPoint to accounts and entitlements in Okta Workforce, Active Directory, Microsoft Entra ID, and downstream applications.
 
-**Status:** Local OrangeHRM intake, profile synchronization, Finance Reporting approval, Okta account staging and group assignment, and the OIDC employee portal are implemented. The architecture and lifecycle diagrams also show planned integrations.
+**Status:** Local OrangeHRM intake, profile synchronization, Finance Reporting approval, Okta account staging and group assignment, the OIDC employee portal, and leaver revocation are implemented. The architecture and lifecycle diagrams also show planned integrations.
 
 ## Run the local lab
 
@@ -15,7 +15,7 @@ python scripts/setup.py
 docker compose up --wait --wait-timeout 600
 ```
 
-Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](http://127.0.0.1:8080/midpoint/) to sign in. The [local installation guide](docs/local-installation.md) has the setup values and verification commands. Use your Okta Workforce demo org for the [governed provisioning walkthrough](docs/okta-provisioning.md). The Entra ID integration is a later milestone.
+Open [OrangeHRM](http://127.0.0.1:8081/) for its one-time setup and [midPoint](http://127.0.0.1:8080/midpoint/) to sign in. The [local installation guide](docs/local-installation.md) has the setup values and verification commands. Use your Okta Workforce demo org for the [governed provisioning walkthrough](docs/okta-provisioning.md). Microsoft Entra ID is the final integration phase.
 
 ## Start already-created containers without recreating them:
 
@@ -34,6 +34,7 @@ docker compose start
 | [Scheduled HR intake](docs/hr-sync.md) | Identity intake, optional profile updates, and Windows scheduling |
 | [Joiner policy](docs/joiner-policy.md) | Activation, automatic Finance request submission, and owner approval |
 | [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
+| [Leaver revocation](docs/leaver.md) | Effective HR termination, midPoint disablement, and Okta access revocation |
 | [Employee portal](docs/employee-portal.md) | NovaBank OIDC setup, group assignment, dashboard tile, and Finance access demo |
 | [Integrate a web app with Okta](docs/okta-app-integration.md) | Choosing OIDC, SAML, or a catalog integration and configuring SSO and group access |
 | [Architecture](docs/architecture.md) | Component ownership, deployment boundaries, and labeled integration paths |

@@ -16,6 +16,8 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/revoke_employee.py
+      - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
       - okta.example.json
@@ -40,6 +42,8 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/revoke_employee.py
+      - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
       - okta.example.json
@@ -123,6 +127,13 @@ jobs:
           source .env
           set +a
           python3 tests/verify_okta_provisioning.py --midpoint
+
+      - name: Verify leaver revocation and the scoped midPoint service
+        run: |
+          set -a
+          source .env
+          set +a
+          python3 tests/verify_leaver.py --midpoint
 
       - name: Recreate containers and verify persistent startup
         run: |
