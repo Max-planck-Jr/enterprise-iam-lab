@@ -81,9 +81,21 @@ def request_token(config):
             "scope": " ".join(SCOPES),
             "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
             "client_assertion": assertion,
-        })
+        }, oauth_errors=True)
     except ApiError as error:
         if error.status in (400, 401, 403):
+            checks = {
+                "invalid_client": "Check the API Services client ID, registered public-key ID, and matching private PEM.",
+                "invalid_scope": "In the app’s Okta API Scopes tab, verify grants for " + ", ".join(SCOPES) + ".",
+                "unauthorized_client": "Check that the app is enabled and supports Client Credentials with Public key/Private key.",
+                "unsupported_grant_type": "Use the API Services app and the Okta org authorization server.",
+                "invalid_grant": "Check the org URL, signing key, and workstation clock.",
+                "invalid_request": "Check the org URL and the API Services app’s client authentication method.",
+                "access_denied": "Check whether the org permits token requests from this API Services app.",
+            }
+            code = error.oauth_error
+            if isinstance(code, str) and code in checks:
+                raise ImportError(f"{error} ({code}). {checks[code]}") from None
             raise ImportError(f"{error}. Check the org URL, client ID, registered key ID, and scope grants.") from None
         raise
 

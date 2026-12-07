@@ -21,8 +21,9 @@ class ImportError(RuntimeError):
 
 
 class ApiError(ImportError):
-    def __init__(self, method, url, status):
+    def __init__(self, method, url, status, *, oauth_error=None):
         self.status = status
+        self.oauth_error = oauth_error
         super().__init__(f"{method} {urlsplit(url).path}: HTTP {status}")
 
 
@@ -34,7 +35,7 @@ class DoNotRedirect(HTTPRedirectHandler):
 HTTP = build_opener(ProxyHandler({}), DoNotRedirect())
 
 
-def call(method, url, *, authorization=None, payload=None, form=None, expected=(200,)):
+def call(method, url, *, authorization=None, payload=None, form=None, expected=(200,), oauth_errors=False):
     headers = {"Accept": "application/json"}
     if authorization:
         headers["Authorization"] = authorization
@@ -55,7 +56,15 @@ def call(method, url, *, authorization=None, payload=None, form=None, expected=(
     except HTTPError as error:
         with error:
             if error.code not in expected:
-                raise ApiError(method, url, error.code) from None
+                oauth_error = None
+                if oauth_errors:
+                    try:
+                        result = json.loads(error.read(8192))
+                    except (ValueError, OSError):
+                        result = None
+                    if isinstance(result, dict):
+                        oauth_error = result.get("error")
+                raise ApiError(method, url, error.code, oauth_error=oauth_error) from None
     except (TimeoutError, URLError) as error:
         raise ImportError(f"{method} {urlsplit(url).path}: connection failed") from error
 

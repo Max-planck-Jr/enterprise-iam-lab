@@ -8,6 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -16,7 +17,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import okta_token
 import provision_okta
-from import_employee import ImportError
+from import_employee import HTTP, ImportError
 
 
 def main():
@@ -35,8 +36,8 @@ def main():
     received_ids = set()
     response = {"token_type": "Bearer", "access_token": "fixture-token", "expires_in": 3600, "scope": scopes}
 
-    def token_endpoint(method, url, *, form):
-        assert (method, url) == ("POST", endpoint)
+    def token_endpoint(method, url, *, form, oauth_errors):
+        assert (method, url) == ("POST", endpoint) and oauth_errors
         assert form["grant_type"] == "client_credentials"
         assert form["scope"] == scopes
         assert form["client_assertion_type"] == "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
@@ -85,6 +86,17 @@ def main():
             else:
                 raise AssertionError("A partial token scope was accepted.")
         assert len(received_ids) == 3
+        for error_code, expected in (("invalid_scope", "(invalid_scope)"), ("invalid_client", "(invalid_client)"),
+                                     (["unknown"], "Check the org URL")):
+            body = json.dumps({"error": error_code, "error_description": "private-fixture"}).encode()
+            failure = HTTPError(endpoint, 400, "Bad Request", {}, io.BytesIO(body))
+            with patch.object(HTTP, "open", side_effect=failure):
+                try:
+                    okta_token.request_token(okta_token.load_config(config_path))
+                except ImportError as error:
+                    assert expected in str(error) and "private-fixture" not in str(error)
+                else:
+                    raise AssertionError("A failed token request was accepted.")
     print("Okta OAuth checks passed for RSA signing, scope validation and provisioning handoff.")
 
 
