@@ -6,9 +6,7 @@ import os
 import secrets
 import sys
 from unittest.mock import patch
-from urllib.request import Request
-
-from verify_joiner_policy import CREATE, HTTP, REST, ROOT, authorization, patch_user, role_assignment
+from verify_joiner_policy import CREATE, REST, ROOT, authorization, import_role, patch_user, role_assignment
 from import_employee import ApiError, ImportError, call, find_user
 from move_employee import (
     BASELINE_OID, FINANCE_OID, confirm_destination, finance_assignments, membership,
@@ -85,12 +83,8 @@ def verify_contract():
 
 def verify_midpoint():
     role = ROOT / "infrastructure/midpoint/mover/finance-mover-role.xml"
-    role_oid = "47ea7afd-615e-4ab8-b886-8af75642ab0f"
     admin = authorization("administrator", os.environ["MIDPOINT_ADMIN_PASSWORD"])
-    req = Request(f"{REST}/roles", data=role.read_bytes(), method="POST",
-                  headers={"Content-Type": "application/xml", "Authorization": admin})
-    with HTTP.open(req, timeout=20) as response:
-        assert response.status in CREATE
+    role_oid = import_role(role, admin)
     username = "smoke-test-finance-mover"
     password = "Aa7" + secrets.token_hex(18)
     users = f"{REST}/users"

@@ -1,7 +1,7 @@
 <role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
       xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
       xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
-      oid="1af6af43-b96f-4157-a25f-348f5d408d5d">
+      oid="47ea7afd-615e-4ab8-b886-8af75642ab0f">
     <name>novabank-finance-mover</name>
     <description>Remove Finance Reporting member assignments from eligible HR identities.</description>
     <displayName>NovaBank Finance Mover</displayName>

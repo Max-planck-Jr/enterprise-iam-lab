@@ -1,0 +1,42 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
+      oid="e1296eed-c2c1-4f20-9d26-e17789ee8c88">
+    <name>novabank-payment-release</name>
+    <description>Governance role for releasing payments. Independent Finance Reporting and payment release must be held by different people.</description>
+    <assignment>
+        <policyRule>
+            <name>novabank-payment-release-excludes-finance-reporting</name>
+            <policyConstraints>
+                <exclusion>
+                    <targetRef oid="0a3899b1-bb32-431f-8c11-88c66f2e9ace" relation="org:default" type="RoleType"/>
+                </exclusion>
+            </policyConstraints>
+            <policyActions>
+                <enforcement/>
+            </policyActions>
+        </policyRule>
+    </assignment>
+    <assignment>
+        <policyRule>
+            <name>novabank-payment-release-owner-approval</name>
+            <policyConstraints>
+                <assignment>
+                    <operation>add</operation>
+                </assignment>
+            </policyConstraints>
+            <policyActions>
+                <approval>
+                    <approvalSchema>
+                        <stage>
+                            <name>Payment Release role owner</name>
+                            <approverRelation>org:owner</approverRelation>
+                            <evaluationStrategy>allMustApprove</evaluationStrategy>
+                            <outcomeIfNoApprovers>reject</outcomeIfNoApprovers>
+                        </stage>
+                    </approvalSchema>
+                </approval>
+            </policyActions>
+        </policyRule>
+    </assignment>
+    <displayName>NovaBank Payment Release</displayName>
+</role>

@@ -7,12 +7,16 @@
 | 1. Foundation | Git repository, architecture, lifecycle diagrams, local setup checks | Markdown links resolve, Mermaid source is reviewable, and local host and remote readiness are recorded |
 | 2. HR and governance foundation | [Local OrangeHRM and midPoint deployment](local-installation.md) with separate databases, then a synthetic HR identity import | Both services start and retain data after restart. A test employee imports once, correlates on a stable employee ID, and imports again without creating a duplicate. |
 | 3. First governed lifecycle | [midPoint joiner policy](joiner-policy.md), [scheduled HR sync](hr-sync.md), [Okta account staging and group assignment](okta-provisioning.md), [employee portal](employee-portal.md), and [leaver revocation](leaver.md) | An eligible joiner gets the portal. Finance Reporting is denied before approval and available after it. A leaver loses managed access with evidence of the target outcome. |
-| 4. Directory and app expansion | AD, downstream SSO and provisioning, [Finance mover](mover.md), access reviews, and segregation of duties | An approved mover receives the new role after conflicting access is removed. Reconciliation detects drift. A completed certification records an owner decision and verifies resulting removals. |
+| 4. Directory and app expansion | AD, downstream SSO and provisioning, [Finance mover](mover.md), access reviews, and [Finance segregation of duties](finance-sod.md) | An approved mover receives the new role after conflicting access is removed. Reconciliation detects drift. A completed certification records an owner decision and verifies resulting removals. |
 | 5. Privileged access and monitoring | JumpServer, OpenBao, Wazuh, and recovery exercises | A controlled session produces audit evidence. A scoped credential action is traceable. An interrupted provisioning run recovers without duplicate or unintended grants. |
 | 6. Non-human identities | ISPM discovery and remediation with AI-agent delegation where supported | A supported identity is discovered, assigned an owner, assessed, remediated, and reassessed. A delegated agent demo requires tenant validation of XAA and the relevant discovery sources. |
 | 7. Microsoft Entra ID | Connect the Entra ID demo tenant and reconcile governed access | Verify target identity correlation and the planned access lifecycle outcomes in Entra ID. |
 
-## Current joiner milestone
+## Phase 4 progress
+
+The [Finance mover](mover.md) removes Finance Reporting and verifies baseline retention in Okta. The [Finance segregation-of-duties milestone](finance-sod.md) adds a native midPoint control and a browser walkthrough for a blocked grant and an approved replacement after removal. Payment Release is currently a midPoint role. AD and downstream provisioning, reconciliation, and access certification remain Phase 4 deliverables.
+
+## First governed lifecycle
 
 The local lab supports [HR intake and profile updates](hr-sync.md) and [Finance requests driven by the OrangeHRM subunit](joiner-policy.md#request-finance-reporting-from-the-orangehrm-subunit). The operator activates the identity and applies the workforce baseline. The separate Finance command submits an approval case when invoked, and the role owner approves or rejects it in midPoint. The Okta demo stages the account and assigns governed groups. The employee portal uses Okta sign-in to enforce the baseline and Finance grants. The [leaver command](leaver.md) verifies the effective HR termination, then disables the midPoint identity and revokes managed Okta access.
 

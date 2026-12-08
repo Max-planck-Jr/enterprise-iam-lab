@@ -21,6 +21,7 @@ on:
       - scripts/revoke_employee.py
       - scripts/move_employee.py
       - tests/verify_mover.py
+      - tests/verify_sod.py
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
@@ -51,6 +52,7 @@ on:
       - scripts/revoke_employee.py
       - scripts/move_employee.py
       - tests/verify_mover.py
+      - tests/verify_sod.py
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
@@ -152,6 +154,13 @@ jobs:
           source .env
           set +a
           python3 tests/verify_mover.py --midpoint
+
+      - name: Verify bidirectional Finance segregation of duties
+        run: |
+          set -a
+          source .env
+          set +a
+          python3 tests/verify_sod.py
 
       - name: Recreate containers and verify persistent startup
         run: |

@@ -36,6 +36,10 @@ def as_list(value):
 
 def add_role(filename, auth):
     path = POLICY / filename
+    return import_role(path, auth)
+
+
+def import_role(path, auth):
     request = Request(f"{REST}/roles", data=path.read_bytes(), method="POST",
                       headers={"Content-Type": "application/xml", "Authorization": auth})
     with HTTP.open(request, timeout=20) as response:
@@ -80,12 +84,12 @@ def wait_until(read, detail):
     raise AssertionError(detail)
 
 
-def owner_work_item(oid, finance, admin):
+def owner_work_item(oid, finance, admin, owner_oid=OWNER_OID):
     def locate():
         for case in search_cases(oid, finance, admin):
             for item in as_list(case.get("workItem")):
                 assignees = {u["oid"] for u in as_list(item.get("assigneeRef"))}
-                if OWNER_OID in assignees and not item.get("closeTimestamp") and not item.get("output"):
+                if owner_oid in assignees and not item.get("closeTimestamp") and not item.get("output"):
                     return case["oid"], item["@id"]
         return None
 
