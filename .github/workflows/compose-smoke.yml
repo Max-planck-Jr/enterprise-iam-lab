@@ -24,6 +24,7 @@ on:
       - scripts/move_employee.py
       - tests/verify_mover.py
       - tests/verify_sod.py
+      - tests/verify_finance_certification.py
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
@@ -57,6 +58,7 @@ on:
       - scripts/move_employee.py
       - tests/verify_mover.py
       - tests/verify_sod.py
+      - tests/verify_finance_certification.py
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
@@ -154,6 +156,13 @@ jobs:
           source .env
           set +a
           python3 tests/verify_leaver.py --midpoint
+
+      - name: Verify Finance certification scope and reviewer routing
+        run: |
+          set -a
+          source .env
+          set +a
+          python3 tests/verify_finance_certification.py
 
       - name: Verify the Finance transfer and scoped midPoint unassignment
         run: |

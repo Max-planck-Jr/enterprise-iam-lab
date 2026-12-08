@@ -1,0 +1,16 @@
+<role xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      oid="fee4ce85-d199-4f4f-9659-351749be3179">
+    <name>novabank-finance-access-reviewer</name>
+    <description>Open assigned certification items and record the reviewer's decisions.</description>
+    <displayName>NovaBank Finance Access Reviewer</displayName>
+    <authorization>
+        <name>own-certification-decisions</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#readOwnCertificationDecisions</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#recordCertificationDecision</action>
+    </authorization>
+    <authorization>
+        <name>own-certification-pages</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-ui-3#myActiveCertificationCampaigns</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-ui-3#myCertificationDecisions</action>
+    </authorization>
+</role>

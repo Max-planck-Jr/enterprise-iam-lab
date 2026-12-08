@@ -34,6 +34,10 @@ Use the [Finance segregation-of-duties walkthrough](finance-sod.md#show-the-cont
 
 Use two prepared [Okta reconciliation snapshots](okta-reconciliation.md#show-drift-in-the-browser) to show a missing Finance group membership and the result after it has been resolved. Use the same employee in both snapshots and sign in freshly to confirm the portal outcome.
 
+## Show a Finance access review
+
+Use the [Finance access review walkthrough](finance-access-review.md) to show a role owner retaining one employee's Finance access and revoking another's. Present the closed campaign, the Okta membership change, and the two employees' fresh portal sign-ins.
+
 ## Engineer rehearsal
 
 1. Start the [local stack](local-installation.md), check [the Okta provisioning configuration](okta-provisioning.md), and start the [employee portal](employee-portal.md). Verify direct sign-in and the dashboard tile from the workstation hosting the lab.

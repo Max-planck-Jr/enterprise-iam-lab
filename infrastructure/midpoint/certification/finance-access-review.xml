@@ -1,0 +1,43 @@
+<accessCertificationDefinition xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+                               xmlns:c="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+                               xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
+                               xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
+                               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                               oid="fdc608ef-2a56-4bd3-9cb6-d440fc807736">
+    <name>NovaBank Finance Access Review</name>
+    <description>Review direct Finance Reporting member assignments held by OrangeHRM lab identities.</description>
+    <handlerUri>http://midpoint.evolveum.com/xml/ns/public/certification/handlers-3#direct-assignment</handlerUri>
+    <scopeDefinition xsi:type="c:AccessCertificationAssignmentReviewScopeType">
+        <objectType>c:UserType</objectType>
+        <searchFilter>
+            <q:text>employeeNumber startsWith "orangehrm-local:"</q:text>
+        </searchFilter>
+        <itemSelectionExpression>
+            <script>
+                <code>assignment.targetRef?.oid == '0a3899b1-bb32-431f-8c11-88c66f2e9ace'</code>
+            </script>
+        </itemSelectionExpression>
+        <includeAssignments>true</includeAssignments>
+        <includeInducements>false</includeInducements>
+        <includeRoles>true</includeRoles>
+        <includeOrgs>false</includeOrgs>
+        <includeResources>false</includeResources>
+        <includeServices>false</includeServices>
+        <includeUsers>false</includeUsers>
+        <includePolicies>false</includePolicies>
+        <relation>org:default</relation>
+    </scopeDefinition>
+    <remediationDefinition>
+        <style>automated</style>
+        <revokeOn>revoke</revokeOn>
+    </remediationDefinition>
+    <stageDefinition>
+        <number>1</number>
+        <name>Finance role owner review</name>
+        <duration>P7D</duration>
+        <reviewerSpecification>
+            <useTargetOwner>true</useTargetOwner>
+        </reviewerSpecification>
+        <outcomeIfNoReviewers>noResponse</outcomeIfNoReviewers>
+    </stageDefinition>
+</accessCertificationDefinition>
