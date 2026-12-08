@@ -10,36 +10,55 @@ The audience sees who requested access, who approved it, and what the employee c
 | --- | --- | --- |
 | Joiner | In the portal, show a synthetic Finance joiner with a pending Finance request. Open the employee home page, then try **Open report** and show the denial. | “The employee already has normal workforce access. Opening a Finance report needs separate approval.” |
 | Approval | In midPoint, switch to the Finance role owner's browser profile. Open **Cases → My work items**, review the beneficiary and requested role, then approve. | “The Finance owner decides who receives this access. midPoint records the decision.” |
-| Verified grant | With a backstage operator, wait for their confirmation that Okta has the Finance group, then sign out and sign in again as the same employee. Open the report. With one presenter and no backstage operator, use a previously verified Finance example and identify it as a different synthetic employee. | “This is the result once the approved Finance grant has reached the portal.” |
+| Verified grant | Open the status tab and wait for **Finance access verified in Okta**. Sign out of the employee portal and sign in again as the same employee. Open the report. | “This is the result once the approved Finance grant has reached the portal.” |
 | Mover | Show a prepared transfer example. The employee home page opens, and **Open report** is denied. | “Moving out of Finance removes Finance access and preserves the employee's normal access.” |
 | Leaver | Show a prepared leaver in a fresh browser session. Launch the portal and show that the employee can no longer sign in. | “Once the departure is effective and processed, the employee loses access.” |
 
-For a live same-employee approval demo, the backstage IAM operator runs the existing Okta provisioning step **after** the role owner approves. They verify the target group before the presenter signs in again. For a solo demo, rehearse and capture the before-and-after screens in advance if you want to show the same employee throughout. Label prepared evidence as a rehearsal result. A midPoint approval proves the governance decision. The portal screen proves that the decision reached the app.
+The approval case shows who made the decision. The status tab shows when Okta confirms the group membership. The fresh portal session shows the employee's resulting access. You can show all three screens with one presenter.
+
+```mermaid
+flowchart TD
+    A["Finance owner decides in midPoint"] --> B{"Finance Member role granted?"}
+    B -->|Yes| C["Check active workforce account"]
+    B -->|Awaiting role| D["Portal report stays restricted"]
+    C --> E{"Okta confirms Finance membership?"}
+    E -->|Yes| F["Open report in fresh portal session"]
+    E -->|Unconfirmed| G["Show retry status"]
+```
 
 ## Engineer rehearsal
 
 1. Start the [local stack](local-installation.md), check [the Okta provisioning configuration](okta-provisioning.md), and start the [employee portal](employee-portal.md). Verify direct sign-in and the dashboard tile from the workstation hosting the lab.
-2. Prepare synthetic identities for four states. Keep the Finance role owner on a separate browser profile.
+2. Prepare synthetic identities for these demo states. Keep the Finance role owner on a separate browser profile.
 
    | Identity state | Rehearsal check |
    | --- | --- |
    | Pending Finance joiner | Okta account is active. The employee has Workforce Baseline and can sign in. The Finance owner has an open work item. The report is denied. |
-   | Approved Finance example | The approval case has closed, the employee has the Finance group in Okta, and a fresh portal sign-in opens the report. |
+   | Approved Finance example | Use a separate rehearsal identity to confirm that a fresh portal sign-in opens the report after approval. |
    | Mover | After the [Finance transfer](mover.md) is verified, a fresh sign-in opens the portal and the report is denied. |
    | Leaver | After [revocation](leaver.md), a fresh sign-in fails. Use a fresh browser session because an existing portal session can remain usable until it expires. |
 
 3. Rehearse the midPoint approval with a separate throwaway request. Leave the live demo request pending. Prepare the browser profiles and screenshots using synthetic data.
-4. For a live handoff, the backstage engineer uses the employee's OrangeHRM internal number, previews the Okta change, applies it, and confirms the result in Okta. [Provisioning command and expected output](okta-provisioning.md#run-the-joiner-demo)
+4. From the repository root, start the worker in a dedicated terminal with the same Python environment, API Services integration, and `secrets/okta.json` used for [Okta provisioning](okta-provisioning.md). Replace `7` with the internal OrangeHRM number for the pending synthetic employee.
+
+   ```powershell
+   python scripts/approval_worker.py --employee 7
+   ```
+
+   On Windows, use `& ".\.venv\Scripts\python.exe" scripts/approval_worker.py --employee 7` if you have a project virtual environment and it is inactive. Enter the local midPoint password you created for `okta-export.service` when prompted. Keep the terminal running during the demo.
+
+5. Open [Finance access status](http://127.0.0.1:8083/) on the machine running the worker. Before approval, the screen should say **Waiting for Finance role**. It follows the effective midPoint assignment, so check **Cases → My work items** in midPoint for the case decision. The worker polls every 15 seconds by default and the status page refreshes every five seconds until verification succeeds.
+6. Rehearse with the separate test identity first. If you see **Verification incomplete. Retrying**, check the worker terminal for the reason. Verify the app can be opened with a fresh sign-in after the status reports success. Stop the worker with **Ctrl+C** after the demo. You can restart it with another employee number for the next presentation.
 
 ## Operating the integration
 
-HR and the access owner use their application screens. Integration code reads the source, applies the permitted downstream change, and records the result. In an operational deployment, schedule that code or run it as a worker so engineers can review exceptions and retry failed operations.
+The worker handles one explicitly selected synthetic employee per run. It reads midPoint using the existing export service and checks for an enabled identity, Workforce Baseline, and the Finance Reporting Member role. It requires a correlated active Okta account with baseline membership. It then verifies or adds the Finance group using the Okta API and stops polling after verification. [Okta Groups API](https://developer.okta.com/docs/api/openapi/okta-management/management/tags/group)
 
 | Lifecycle step | NovaBank today | Acceptance check for unattended operation |
 | --- | --- | --- |
 | HR intake and Finance request creation | HR intake can run on a schedule. Finance request creation has a separate command that can be scheduled. | An HR change creates one correlated identity or one eligible approval case. |
 | Finance approval | The Finance owner acts in midPoint. | An approved case records the owner decision and persists the new assignment. |
-| Okta apply after approval | An operator previews and applies the change on demand. | An unattended run verifies the group addition and reports failures for retry. |
+| Okta apply after approval | The demo worker verifies Finance membership and displays the result in a local browser. | Approval leads to verified membership for the selected employee. An incomplete check remains visible for retry. |
 | Mover and leaver | An operator runs the relevant command after the effective HR change. | An unattended run recognizes the change, applies verified removals, and reports incomplete revocations. |
 
-MidPoint offers native resource mappings and synchronization when compatible resources are configured. A background worker can also run the existing bridge for integrations that need custom API handling. Either path should keep privileged credentials server-side, record outcomes, and show an incomplete operation as pending or failed until the target is verified. For the live demo, the acceptance test is a sequence of browser actions from HR change or approval to verified employee access, with no terminal on the shared screen. [midPoint resource configuration](https://docs.evolveum.com/midpoint/reference/support-4.10/admin-gui/resource-wizard/) · [midPoint synchronization tasks](https://docs.evolveum.com/midpoint/reference/support-4.10/tasks/synchronization-tasks/)
+MidPoint offers native resource mappings and synchronization when compatible resources are configured. A background worker can also run the existing bridge for integrations that need custom API handling. Either path should keep privileged credentials server-side, record outcomes, and show an incomplete operation as pending or failed until the target is verified. For the live Finance demo, the acceptance test is a sequence of browser actions from approval to verified employee access. Prepare mover and leaver examples during rehearsal. [midPoint resource configuration](https://docs.evolveum.com/midpoint/reference/support-4.10/admin-gui/resource-wizard/) · [midPoint synchronization tasks](https://docs.evolveum.com/midpoint/reference/support-4.10/tasks/synchronization-tasks/)

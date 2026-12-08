@@ -153,9 +153,10 @@ def raise_token_error(error):
     raise ImportError(f"{error}. {details}. {hint}") from None
 
 
-def request_token(config):
+def request_token(config, *, signing_key=None):
     token_url = config["okta_org"] + "/oauth2/v1/token"
-    signing_key = load_signing_key(config)
+    if signing_key is None:
+        signing_key = load_signing_key(config)
     dpop = None
     nonce = None
     for attempt in range(3):

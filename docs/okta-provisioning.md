@@ -74,6 +74,8 @@ If the app requires **DPoP**, the helper generates a separate proof key in memor
 
 ## Run the joiner demo
 
+Use the [browser walkthrough](client-demo.md#engineer-rehearsal) for a live Finance approval with automatic Okta group assignment. The steps below cover account preparation and manual provisioning.
+
 1. Pick a synthetic employee with a work email and run the [HR profile sync](hr-import.md). Follow the [joiner policy walkthrough](joiner-policy.md) to enable the midPoint identity and assign **NovaBank Workforce Baseline**. For the Finance scenario, use a Finance employee whose automatic Finance request awaits the role owner.
 2. Replace `7` with the OrangeHRM internal employee number and preview the changes.
 
@@ -94,7 +96,7 @@ If the app requires **DPoP**, the helper generates a separate proof key in memor
    The preview leaves Okta unchanged. Run the same command with `--apply` when the expected groups appear. In **Directory → People**, verify that the account is staged and has the baseline group. A pending Finance request yields only the baseline group. The Okta `employeeNumber` is the stable correlation key, for example `orangehrm-local:7`. The work email is the initial login. Provisioning searches Okta by employee number or login, then verifies an existing match by its Okta user ID. Conflicting matches require operator review.
 4. If the Finance request is still pending, sign in to midPoint as the Finance owner and approve the work item. After the Finance Member assignment appears, run the preview again. It should show `ALREADY_MEMBER NOVABANK-WORKFORCE-BASELINE` and `WOULD_ADD NOVABANK-FINANCE-REPORTING`. Run with `--apply` to add the group and verify membership in Okta. A repeat run should show `ALREADY_MEMBER` for both groups.
 
-If Okta already has this Finance membership while the eligible midPoint employee lacks the role, the command stops for investigation. Use the [portal walkthrough](employee-portal.md) for activation and app assignment and the [leaver walkthrough](leaver.md) for revocation. Profile updates to existing Okta accounts, movers, and scheduled Okta provisioning remain separate milestones. Run `python3 tests/verify_okta_provisioning.py` and `python3 tests/verify_okta_token.py` for local checks with synthetic credentials.
+If Okta already has this Finance membership while the eligible midPoint employee lacks the role, the command stops for investigation. Use the [portal walkthrough](employee-portal.md) for activation and app assignment and the [leaver walkthrough](leaver.md) for revocation. Use the [mover walkthrough](mover.md) to remove Finance access after a transfer. Scheduled workforce-wide provisioning and profile updates to existing Okta accounts are separate from the single-employee demo. Run `python3 tests/verify_okta_provisioning.py` and `python3 tests/verify_okta_token.py` for local checks with synthetic credentials.
 
 ## Troubleshooting
 

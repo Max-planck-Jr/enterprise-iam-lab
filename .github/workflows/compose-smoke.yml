@@ -16,6 +16,8 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/approval_worker.py
+      - tests/verify_approval_worker.py
       - scripts/revoke_employee.py
       - scripts/move_employee.py
       - tests/verify_mover.py
@@ -44,6 +46,8 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/approval_worker.py
+      - tests/verify_approval_worker.py
       - scripts/revoke_employee.py
       - scripts/move_employee.py
       - tests/verify_mover.py
@@ -73,6 +77,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/okta-venv"
           "$RUNNER_TEMP/okta-venv/bin/python" -m pip install -r requirements-okta.txt
           "$RUNNER_TEMP/okta-venv/bin/python" tests/verify_okta_token.py
+
+      - name: Verify the browser handoff against a simulated Okta API
+        run: python3 tests/verify_approval_worker.py
 
       - name: Generate configuration and start services
         run: |
