@@ -103,30 +103,32 @@ class DPoP:
         proof = encode(claims, self.key, algorithm="RS256", headers={"typ": "dpop+jwt", "jwk": self.public_jwk})
         return {"DPoP": proof}
 
-    def call(self, method, url, *, authorization, **kwargs):
+    def call(self, method, url, *, authorization, response_headers=None, **kwargs):
         token = authorization.removeprefix("DPoP ")
-        response_headers = {}
+        headers = {}
         for attempt in range(2):
             try:
                 result = call(method, url, authorization=authorization, oauth_errors=True,
                               request_headers=self.headers(method, url, nonce=self.api_nonce, token=token),
-                              response_headers=response_headers, **kwargs)
+                              response_headers=headers, **kwargs)
             except ApiError as error:
                 if attempt or error.status != 401 or error.oauth_error != "use_dpop_nonce" or not error.dpop_nonce:
                     raise
                 self.api_nonce = error.dpop_nonce
             else:
                 self.api_nonce = next(
-                    (value for name, value in response_headers.items() if name.lower() == "dpop-nonce"),
+                    (value for name, value in headers.items() if name.lower() == "dpop-nonce"),
                     self.api_nonce,
                 )
+                if response_headers is not None:
+                    response_headers.update(headers)
                 return result
 
 
-def raise_token_error(error):
+def raise_token_error(error, scopes=SCOPES):
     checks = {
         "invalid_client": "Check the API Services client ID, registered public-key ID, and matching private PEM.",
-        "invalid_scope": "In the app’s Okta API Scopes tab, verify grants for " + ", ".join(SCOPES) + ".",
+        "invalid_scope": "In the app’s Okta API Scopes tab, verify grants for " + ", ".join(scopes) + ".",
         "unauthorized_client": "Check that the app is enabled and supports Client Credentials with Public key/Private key.",
         "unsupported_grant_type": "Use the API Services app and the Okta org authorization server.",
         "invalid_grant": "Check the org URL, signing key, and workstation clock.",
@@ -153,7 +155,7 @@ def raise_token_error(error):
     raise ImportError(f"{error}. {details}. {hint}") from None
 
 
-def request_token(config, *, signing_key=None):
+def request_token(config, *, signing_key=None, scopes=SCOPES):
     token_url = config["okta_org"] + "/oauth2/v1/token"
     if signing_key is None:
         signing_key = load_signing_key(config)
@@ -164,7 +166,7 @@ def request_token(config, *, signing_key=None):
             headers = dpop.headers("POST", token_url, nonce=nonce) if dpop else None
             response = call("POST", token_url, form={
                 "grant_type": "client_credentials",
-                "scope": " ".join(SCOPES),
+                "scope": " ".join(scopes),
                 "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
                 "client_assertion": sign_assertion(config, token_url, signing_key),
             }, oauth_errors=True, request_headers=headers)
@@ -178,7 +180,7 @@ def request_token(config, *, signing_key=None):
                     nonce = error.dpop_nonce
                     continue
             if error.status in (400, 401, 403):
-                raise_token_error(error)
+                raise_token_error(error, scopes)
             raise
         else:
             break
@@ -191,7 +193,7 @@ def request_token(config, *, signing_key=None):
         raise ImportError("Okta returned an invalid access token.")
     granted = response.get("scope")
     if granted is not None:
-        if not isinstance(granted, str) or not set(SCOPES).issubset(granted.split()):
+        if not isinstance(granted, str) or not set(scopes).issubset(granted.split()):
             raise ImportError("Okta returned fewer scopes than requested. Check the app’s scope grants.")
     return response, dpop
 

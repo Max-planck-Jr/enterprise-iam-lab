@@ -16,6 +16,8 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/reconcile_okta.py
+      - tests/verify_reconciliation.py
       - scripts/approval_worker.py
       - tests/verify_approval_worker.py
       - scripts/revoke_employee.py
@@ -47,6 +49,8 @@ on:
       - scripts/hr_profile.py
       - scripts/finance_requests.py
       - scripts/provision_okta.py
+      - scripts/reconcile_okta.py
+      - tests/verify_reconciliation.py
       - scripts/approval_worker.py
       - tests/verify_approval_worker.py
       - scripts/revoke_employee.py
@@ -82,6 +86,9 @@ jobs:
 
       - name: Verify the browser handoff against a simulated Okta API
         run: python3 tests/verify_approval_worker.py
+
+      - name: Verify the read-only Okta reconciliation report
+        run: python3 tests/verify_reconciliation.py
 
       - name: Generate configuration and start services
         run: |

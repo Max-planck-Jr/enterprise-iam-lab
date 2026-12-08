@@ -53,6 +53,12 @@ def main():
         received_ids.add(claims["jti"])
         return response
 
+    with patch.object(okta_token, "call", return_value={**response, "scope": "okta.groups.read"}) as issue:
+        read_token, proof = okta_token.request_token({**sample, "okta_org": org}, signing_key=key,
+                                                     scopes=("okta.groups.read",))
+        assert not proof and read_token["scope"] == "okta.groups.read"
+        assert issue.call_args.kwargs["form"]["scope"] == "okta.groups.read"
+
     with TemporaryDirectory() as directory:
         config_path = Path(directory, "okta.json")
         config_path.write_text(json.dumps(sample))

@@ -21,13 +21,17 @@ BASELINE_GROUP = "NOVABANK-WORKFORCE-BASELINE"
 FINANCE_GROUP = "NOVABANK-FINANCE-REPORTING"
 
 
-def person_profile(person, key):
-    if not person or (person.get("activation") or {}).get("effectiveStatus") != "enabled":
-        return None, False
-    roles = {
+def member_roles(person):
+    return {
         ref.get("oid") for ref in as_list(person.get("roleMembershipRef"))
         if local_name(ref.get("relation", "default")) == "default"
     }
+
+
+def person_profile(person, key):
+    if not person or (person.get("activation") or {}).get("effectiveStatus") != "enabled":
+        return None, False
+    roles = member_roles(person)
     if BASELINE_OID not in roles:
         return None, False
     first, last, email = (person.get(field) for field in ("givenName", "familyName", "emailAddress"))

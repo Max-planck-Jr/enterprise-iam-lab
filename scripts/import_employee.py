@@ -57,7 +57,14 @@ def call(method, url, *, authorization=None, payload=None, form=None, expected=(
             if response.status not in expected:
                 raise ApiError(method, url, response.status)
             if response_headers is not None:
-                response_headers.update(response.headers.items())
+                links = []
+                for name, value in response.headers.items():
+                    if name.lower() == "link":
+                        links.append(value)
+                    else:
+                        response_headers[name] = value
+                if links:
+                    response_headers["Link"] = ", ".join(links)
             if response.status == 200 and decode_json:
                 return json.load(response)
     except HTTPError as error:

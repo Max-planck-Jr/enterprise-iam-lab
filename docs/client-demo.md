@@ -30,6 +30,10 @@ flowchart TD
 
 Use the [Finance segregation-of-duties walkthrough](finance-sod.md#show-the-control-in-the-browser) to show a conflicting role request being blocked. Then show an eligible employee's Payment Release request going to its role owner after the original Finance access has been removed and verified.
 
+## Show how access drift is detected
+
+Use two prepared [Okta reconciliation snapshots](okta-reconciliation.md#show-drift-in-the-browser) to show a missing Finance group membership and the result after it has been resolved. Use the same employee in both snapshots and sign in freshly to confirm the portal outcome.
+
 ## Engineer rehearsal
 
 1. Start the [local stack](local-installation.md), check [the Okta provisioning configuration](okta-provisioning.md), and start the [employee portal](employee-portal.md). Verify direct sign-in and the dashboard tile from the workstation hosting the lab.

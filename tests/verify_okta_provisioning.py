@@ -16,6 +16,7 @@ from verify_joiner_policy import (
 )
 from import_employee import ApiError, ImportError, find_identity, find_user
 from provision_okta import BASELINE_GROUP, BASELINE_OID, FINANCE_GROUP, FINANCE_OID, person_profile, provision
+from reconcile_okta import compare, midpoint_people
 
 
 def verify_okta():
@@ -149,6 +150,14 @@ def verify_midpoint():
     profile, finance = person_profile(user, key)
     assert profile["login"] == "alex@example.test" and finance
     assert "assignment" not in user
+    people = midpoint_people(users, auth, page_size=2)
+    assert len(people) > 2 and people[key][0]["oid"] == oid
+    assert all("assignment" not in person for records in people.values() for person in records)
+    roster = {"synthetic": {"employeeNumber": key, "login": profile["login"]}}
+    matches, differences = compare(people, {BASELINE_GROUP: roster, FINANCE_GROUP: {}})
+    assert ("Missing membership", key, FINANCE_GROUP) in differences
+    updated_matches, updated_differences = compare(people, {BASELINE_GROUP: roster, FINANCE_GROUP: roster})
+    assert updated_matches == matches + 1 and not any(item[1] == key for item in updated_differences)
     try:
         patch_user(oid, [{"modificationType": "replace", "path": "emailAddress", "value": "blocked@example.test"}], auth)
     except ApiError as error:
