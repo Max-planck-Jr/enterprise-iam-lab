@@ -25,7 +25,7 @@ flowchart TD
 
     IGA -->|"Accounts and groups via REST / OAuth 2.0"| Okta
     IGA -->|"Accounts and groups via Microsoft Graph"| Entra
-    IGA -->|"Accounts and groups via ConnId / LDAPS"| AD
+    IGA -->|"Finance membership via lab LDAPS bridge"| AD
 ```
 
 | Responsibility | System |
@@ -35,7 +35,7 @@ flowchart TD
 | Account state and directory group membership | The target directory records what was actually applied. midPoint reconciles managed access against that state. |
 | Sign-in and application authorization | Okta or Entra authenticates the user. Each app enforces its entitlements. |
 
-Nextcloud, a finance app, an employee portal, and a SCIM demo target are proposed application surfaces. IIS on the Windows Server VM provides a Windows application surface. Nginx is proposed for local routing. Use SAML or OIDC for sign-in and SCIM where the application supports account provisioning. Assign a single provisioning authority for each downstream entitlement before enabling a connector.
+Nextcloud, a finance app, an employee portal, and a SCIM demo target are proposed application surfaces. The [IIS Finance example](ad-finance.md) uses Windows Authentication and a dedicated AD group. The lab bridge manages direct Finance group membership for pre-staged AD accounts. Native ConnId account lifecycle provisioning remains part of the target design. Nginx is proposed for local routing. Use SAML or OIDC for sign-in and SCIM where the application supports account provisioning. Assign a single provisioning authority for each downstream entitlement before enabling a connector.
 
 ## Privileged access and evidence
 

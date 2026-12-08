@@ -1,0 +1,6 @@
+{
+  "host": "dc01.novabank.test",
+  "base_dn": "DC=novabank,DC=test",
+  "bind_dn": "CN=svc-novabank-finance,OU=Service Accounts,OU=NovaBank,DC=novabank,DC=test",
+  "ca_file": "novabank-ad-ca.pem"
+}

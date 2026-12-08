@@ -38,6 +38,10 @@ Use two prepared [Okta reconciliation snapshots](okta-reconciliation.md#show-dri
 
 Use the [Finance access review walkthrough](finance-access-review.md) to show a role owner retaining one employee's Finance access and revoking another's. Present the closed campaign, the Okta membership change, and the two employees' fresh portal sign-ins.
 
+## Show on-premises access
+
+Follow the [AD and IIS walkthrough](ad-finance.md) to show a governed Finance assignment reaching a Windows application. Use fresh Windows sign-ins to show the page denied before provisioning, available after provisioning, and denied after removal.
+
 ## Engineer rehearsal
 
 1. Start the [local stack](local-installation.md), check [the Okta provisioning configuration](okta-provisioning.md), and start the [employee portal](employee-portal.md). Verify direct sign-in and the dashboard tile from the workstation hosting the lab.

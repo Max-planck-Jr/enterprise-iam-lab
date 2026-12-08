@@ -28,6 +28,12 @@ on:
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
+      - requirements-ad.txt
+      - ad.example.json
+      - infrastructure/ad/**
+      - infrastructure/iis/**
+      - scripts/reconcile_ad_finance.py
+      - tests/verify_ad_finance.py
       - okta.example.json
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
@@ -62,6 +68,12 @@ on:
       - tests/verify_leaver.py
       - scripts/okta_token.py
       - requirements-okta.txt
+      - requirements-ad.txt
+      - ad.example.json
+      - infrastructure/ad/**
+      - infrastructure/iis/**
+      - scripts/reconcile_ad_finance.py
+      - tests/verify_ad_finance.py
       - okta.example.json
       - tests/verify_hr_sync.py
       - tests/verify_hr_import.py
@@ -91,6 +103,11 @@ jobs:
 
       - name: Verify the read-only Okta reconciliation report
         run: python3 tests/verify_reconciliation.py
+
+      - name: Verify the AD Finance bridge with a simulated directory
+        run: |
+          "$RUNNER_TEMP/okta-venv/bin/python" -m pip install -r requirements-ad.txt
+          "$RUNNER_TEMP/okta-venv/bin/python" tests/verify_ad_finance.py
 
       - name: Generate configuration and start services
         run: |
