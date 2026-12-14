@@ -6,6 +6,7 @@ on:
       - infrastructure/pam/**
       - infrastructure/wazuh/**
       - scripts/pam_evidence.py
+      - tests/verify_pam_evidence.py
       - scripts/pam.sh
       - tests/verify_pam.sh
       - .github/workflows/pam.yml
@@ -15,6 +16,7 @@ on:
       - infrastructure/pam/**
       - infrastructure/wazuh/**
       - scripts/pam_evidence.py
+      - tests/verify_pam_evidence.py
       - scripts/pam.sh
       - tests/verify_pam.sh
       - .github/workflows/pam.yml
@@ -33,4 +35,5 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: python3 tests/verify_pam_evidence.py
       - run: python3 scripts/pam_evidence.py --wazuh

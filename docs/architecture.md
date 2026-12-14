@@ -41,13 +41,20 @@ Nextcloud, a finance app, an employee portal, and a SCIM demo target are propose
 
 ```mermaid
 flowchart TD
-    Operator["Authorized lab operator"] -->|"Request privileged session"| Bastion["JumpServer"]
-    Bastion -->|"Broker SSH or RDP"| Target["Managed lab host"]
-    OpenBao["OpenBao"] -->|"Issue or rotate managed credentials"| Target
-    Bastion -->|"Send session metadata"| Wazuh["Wazuh"]
+    subgraph Session["Brokered access"]
+        Operator["Named operator"] -->|"Time-limited authorization"| Bastion["JumpServer"]
+        Bastion -->|"SSH as nbops"| Target["Restricted settlement menu"]
+        Bastion -->|"Record"| History["Session history and playback"]
+    end
+    subgraph Exercise["Isolated credential exercise"]
+        Token["Two-minute writer token"] -->|"Scoped writes"| Bao["OpenBao KV"]
+        Bao -->|"Join audit request and response"| Events["Selected event metadata"]
+        Events -->|"Offline rules"| Wazuh["Wazuh logtest"]
+        Wazuh -->|"Match result"| Page["Local browser report"]
+    end
 ```
 
-JumpServer records eligible sessions. Wazuh collects selected audit events as collectors are configured, including governance and authentication events from earlier milestones. The AD-backed authentication approach for JumpServer and OpenBao is proposed and will be validated during the PAM milestone.
+The [PAM lab](privileged-access.md) uses local JumpServer accounts and a dedicated target key. OpenBao writes disposable training data. Wazuh tests sanitized events in an isolated manager. Future work includes managing live target credentials, forwarding session metadata, and validating AD-backed sign-in.
 
 ## Non-human identity posture
 

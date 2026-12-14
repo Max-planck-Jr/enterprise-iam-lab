@@ -51,6 +51,15 @@ Use the [AD and IIS walkthrough](ad-finance.md#6-demonstrate-grant-and-revocatio
 
 An engineer must preview and apply each AD change between scenes. For a command-free presentation, prepare verified snapshots of each stage during rehearsal and label them as recorded evidence. The Okta worker does not update AD. [Resolve connectivity and sign-in issues before presenting](ad-troubleshooting.md).
 
+## Show a controlled session
+
+Prepare the [PAM rehearsal](privileged-access.md) in advance. Use separate browser profiles for administration and the operator. Keep installation output and private keys off screen.
+
+1. Show that the operator cannot see the settlement asset. Open the narrow authorization in the admin view and show its expiry.
+2. Enable the rule. In the operator browser refresh Web Terminal and open **ops01**. Select **1** to view the synthetic settlement and **2** to close. The operator never handles a server password.
+3. Show the session ID, operator and playback in the audit view. Disable the rule and confirm that a fresh connection is unavailable.
+4. Open the separately generated [credential report](privileged-access.md#4-test-credential-scope-and-monitoring). Show the two permitted versions and the blocked write. Explain that this is a separate policy test using synthetic data. The Wazuh results cover these credential events only.
+
 ## Engineer rehearsal
 
 1. Start the [local stack](local-installation.md), check [the Okta provisioning configuration](okta-provisioning.md), and start the [employee portal](employee-portal.md). Verify direct sign-in and the dashboard tile from the workstation hosting the lab.

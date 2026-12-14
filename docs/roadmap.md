@@ -8,9 +8,13 @@
 | 2. HR and governance foundation | [Local OrangeHRM and midPoint deployment](local-installation.md) with separate databases, then a synthetic HR identity import | Both services start and retain data after restart. A test employee imports once, correlates on a stable employee ID, and imports again without creating a duplicate. |
 | 3. First governed lifecycle | [midPoint joiner policy](joiner-policy.md), [scheduled HR sync](hr-sync.md), [Okta account staging and group assignment](okta-provisioning.md), [employee portal](employee-portal.md), and [leaver revocation](leaver.md) | An eligible joiner gets the portal. Finance Reporting is denied before approval and available after it. A leaver loses managed access with evidence of the target outcome. |
 | 4. Directory and app expansion | [Active Directory and IIS](ad-finance.md), downstream SSO and provisioning, [Finance mover](mover.md), [Finance access certification](finance-access-review.md), [Okta reconciliation](okta-reconciliation.md), and [Finance segregation of duties](finance-sod.md) | An approved mover receives the new role after conflicting access is removed. Reconciliation detects drift. A completed certification records an owner decision and verifies resulting removals. |
-| 5. Privileged access and monitoring | JumpServer, OpenBao, Wazuh, and recovery exercises | A controlled session produces audit evidence. A scoped credential action is traceable. An interrupted provisioning run recovers without duplicate or unintended grants. |
+| 5. Privileged access and monitoring | [JumpServer, OpenBao, Wazuh and recovery exercises](privileged-access.md) | A controlled session produces audit evidence. A scoped credential action is traceable. An interrupted provisioning run recovers without duplicate or unintended grants. |
 | 6. Non-human identities | ISPM discovery and remediation with AI-agent delegation where supported | A supported identity is discovered, assigned an owner, assessed, remediated, and reassessed. A delegated agent demo requires tenant validation of XAA and the relevant discovery sources. |
 | 7. Microsoft Entra ID | Connect the Entra ID demo tenant and reconcile governed access | Verify target identity correlation and the planned access lifecycle outcomes in Entra ID. |
+
+## Phase 5 progress
+
+[Privileged access and monitoring](privileged-access.md) adds an isolated SSH training asset for JumpServer, a short-lived OpenBao policy exercise, offline Wazuh rule checks and interrupted AD write tests. Verify the actual JumpServer grant, playback and withdrawal in a dedicated VM. Persistent credential management, live log forwarding and AD integration with the bastion remain future work.
 
 ## Phase 4 progress
 
