@@ -16,5 +16,17 @@ python3 scripts/pam_desktop.py status
 curl -fsS http://127.0.0.1:8095/api/health/ >/dev/null
 curl -fsS http://127.0.0.1:8095/koko/health/ >/dev/null
 docker run --rm --network "container:$("${compose[@]}" ps -q koko)" --entrypoint ssh-keyscan "$("${compose[@]}" images -q ops01)" -T 5 -t ed25519 172.30.77.10 >/dev/null
+curl -fsSL http://127.0.0.1:8095/core/auth/login/ >/dev/null
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
+
+# Persisted state must outlive down. Use the same keys on the second boot.
+sha256sum secrets/pam/{desktop.env,operator,operator.pub} > "$RUNNER_TEMP/pam-checksums"
+fingerprint=$("${compose[@]}" exec -T ops01 ssh-keygen -lf /var/lib/novabank/host_ed25519.pub)
+db_id=$("${compose[@]}" exec -T postgresql psql -U postgres -d jumpserver -Atc 'SELECT system_identifier FROM pg_control_system()')
+python3 scripts/pam_desktop.py down
+python3 scripts/pam_desktop.py up
+sha256sum --check "$RUNNER_TEMP/pam-checksums"
+[[ $fingerprint == "$("${compose[@]}" exec -T ops01 ssh-keygen -lf /var/lib/novabank/host_ed25519.pub)" ]]
+[[ -n $db_id && $db_id == "$("${compose[@]}" exec -T postgresql psql -U postgres -d jumpserver -Atc 'SELECT system_identifier FROM pg_control_system()')" ]]
+curl -fsS http://127.0.0.1:8095/koko/health/ >/dev/null
 python3 scripts/pam_desktop.py down

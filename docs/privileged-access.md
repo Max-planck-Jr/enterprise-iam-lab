@@ -6,11 +6,11 @@ An operations reviewer needs to see one settlement result without receiving a se
 
 | Exercise | Where it runs | Evidence |
 | --- | --- | --- |
-| JumpServer session | One dedicated Ubuntu Desktop VM | Permission scope, closed session ID, operator and playback |
-| OpenBao and Wazuh | Existing Linux-container Docker host or PAM VM | Two allowed credential versions, one blocked write and matching Wazuh rules |
+| JumpServer session | Existing Docker Desktop, on demand | Permission scope, closed session ID, operator and playback |
+| OpenBao and Wazuh | Existing Docker host, Wazuh optional | Two allowed credential versions, one blocked write and matching Wazuh rules |
 | AD recovery | Existing bridge workstation or CI | A fresh reconciliation after an uncertain write |
 
-The exercises run independently. You can start with [OpenBao and Wazuh](#4-test-credential-scope-and-monitoring) on Windows while preparing the VM. Leave DC01, IIS01, midPoint and the workforce stack unchanged.
+The exercises run independently. Start with [OpenBao alone](#4-test-credential-scope-and-monitoring) for the smallest rehearsal. Leave DC01, IIS01, midPoint and the workforce stack unchanged.
 
 ```mermaid
 flowchart TD
@@ -23,47 +23,35 @@ flowchart TD
     Auditor["Reviewer of evidence"] -->|"Verify actor, time and replay"| Audit
 ```
 
-## 1. Prepare the PAM VM
+## 1. Start JumpServer only when needed
 
-**Use one disposable Linux VM** to keep the vendor installer, privileged containers and session recordings away from the Windows domain. The SSH target is a container inside this VM. No additional target VM or AD account is needed.
+**No additional VMware VM is required.** Use Docker Desktop in Linux container mode on your existing Windows PC. This is a custom lab configuration based on the [upstream v4.10.22 components](https://github.com/jumpserver/installer/tree/v4.10.22/compose). For the vendor installer on a separate Linux host, follow the [optional VM rehearsal](pam-linux.md).
 
-1. Download [Ubuntu Desktop 24.04 LTS for AMD64](https://releases.ubuntu.com/24.04/). In VMware Workstation choose **Create a New Virtual Machine → Typical**, select the ISO, name it `pam01` and use 4 virtual CPUs, at least 8 GB RAM and a 60 GB virtual disk. These are lab sizing choices. Allocate more memory if running the monitoring exercise concurrently.
-2. Use **NAT** for installation and image downloads, without port forwarding. Keep the VM off bridged and shared lab networks. The installer publishes services on the guest. Use a private, trusted setup environment and disconnect the virtual NIC for the demonstration. Run the browser **inside the VM**. Local HTTP is only for this isolated rehearsal. Use [JumpServer's installation and HTTPS guidance](https://www.jumpserver.com/docs/v4/installation) before any remote access.
-3. Install Ubuntu, create a local setup user, restart and open Terminal. Check `ip route` for conflicts with the JumpServer default `192.168.250.0/24` and the training network `172.30.77.0/24`. Resolve overlaps before proceeding.
+| To demonstrate | Run from the repository root in PowerShell | Resource use |
+| --- | --- | --- |
+| A credential change and denied write | `python scripts/pam_evidence.py` | One short-lived OpenBao container |
+| A privileged browser session | `python scripts/pam_desktop.py up` | Six containers until stopped |
+| Wazuh rule evaluation | `python scripts/pam_evidence.py --wazuh` | OpenBao then the Wazuh manager, one at a time |
 
-```bash
-sudo apt update
-sudo apt install -y git curl wget ca-certificates tar iptables gettext openssh-client python3
-git clone https://github.com/Max-planck-Jr/enterprise-iam-lab.git
-cd enterprise-iam-lab
-bash scripts/pam.sh download
-bash scripts/pam.sh key
+Run one exercise at a time. Stop unused Windows VMs and pause unrelated lab services when convenient. An existing HTML report opens offline with no running containers. The first run downloads images and needs disk space. JumpServer's [standard installation](https://www.jumpserver.com/docs/v4/installation) recommends at least 4 CPU cores and 8 GB RAM. This lab omits components and shares the existing Docker engine. In a [Linux CI rehearsal](https://github.com/Max-planck-Jr/enterprise-iam-lab/actions/runs/49340416602), the six containers used about 1.75 GiB combined immediately after startup. This single idle sample excludes Docker Desktop, the Linux backend, image builds and session load. It does not establish a lower minimum.
+
+1. Use a current Docker Desktop with Compose v2, Python 3.11+ and the Windows OpenSSH Client. Check `docker compose version`, `python --version` and `Get-Command ssh-keygen`. If needed, install **OpenSSH Client** under Windows Optional Features.
+2. Keep the checkout in a private local folder. Check that port `8095` is free and the training subnet `172.30.77.0/24` does not overlap your VPN, VMware or Docker routes.
+3. Start the stack and wait for the URL and host key fingerprint. Keep the fingerprint for the connection test.
+
+```powershell
+python scripts/pam_desktop.py up
 ```
 
-The [helper](../scripts/pam.sh) downloads the [v4.10.22 installer](https://github.com/jumpserver/installer/releases/tag/v4.10.22) and checks its SHA-256. It generates an unencrypted, lab-only RSA key pair under ignored `secrets/pam/`. Run **key as the setup user**, so that user can import the private file through the local browser. Restrict access to this VM and directory. Never share the key with the operator or display it in a demo.
+Open [JumpServer on this PC](http://127.0.0.1:8095/). On a **fresh** installation use the [initial administrator login](https://www.jumpserver.com/docs/v4/installation) (`admin` / `ChangeMe`) and change the bootstrap password immediately. Keep the new password private. Subsequent runs use the saved account. Use the exact IP and port above.
 
-Review the installer before running it as root. It installs or configures Docker and Compose, downloads images, creates persistent storage and prints sensitive bootstrap settings. Keep the terminal private. Use a clean VM, take a clean snapshot first and avoid real credentials.
+The helper combines the [SSH target](../compose.pam.yaml) and [desktop overlay](../compose.pam.desktop.yaml) under project `novabank-pam-desktop`. The base file alone starts only the target. Core runs web and background tasks together with reduced worker settings. Web, Koko, PostgreSQL, Redis and ops01 complete the stack. RDP, database gateways, permanent monitoring services and a separate PAM guest are omitted.
 
-```bash
-sudo bash scripts/pam.sh install
-```
+Only the web port is published on loopback. Backend and SSH networks are internal. No container requests privileged mode or mounts the Docker socket. Use synthetic data on this trusted PC. Local HTTP and a shared Docker host are lab compromises. Anyone who controls Docker or the host can access the lab data.
 
-Choose the Community Edition defaults, bundled local database and Redis, default ports, English (`en`) and your time zone, for example `Europe/Brussels`. Keep the Koko broker enabled. Leave any optional vault integration disabled. The credential exercise uses an independent disposable instance.
+The helper creates `secrets/pam/desktop.env` and a lab-only RSA key pair on first use. Protect these ignored files. Keep them together with the matching volumes for restarts. The unencrypted private key is only for the administrator to import. Keep it off screen and never send it to the reviewer. Do not copy secrets from the optional VM installation.
 
-Open [JumpServer on this VM](http://127.0.0.1/) in the guest browser. Use the bootstrap sign-in shown by the installer and immediately set a unique administrator password. Confirm the console opens. If browser origin checks fail, configure the exact trusted host and port in `DOMAINS` in `/opt/jumpserver/config/config.txt` and restart the installer stack. Avoid wildcard origins.
-
-## 2. Connect the training asset
-
-From the repository root in the VM, with internet still available for the initial build, run:
-
-```bash
-sudo bash scripts/pam.sh up
-sudo bash scripts/pam.sh status
-```
-
-Expect a healthy `ops01`, the SSH host key fingerprint and `jms_koko attached`. Record the fingerprint privately. Disconnect the VMware NAT adapter after setup. Docker networking and the guest's loopback address remain available.
-
-The [Compose project](../compose.pam.yaml) publishes no SSH port. It attaches JumpServer's Koko container to a dedicated internal network. Only the public key is mounted into the target. The target's host key survives normal restarts. The Docker host is a trusted administrative boundary. Keep operators out of its OS account, Docker and the installer directory.
+## 2. Authorize one reviewer
 
 Follow the [JumpServer v4 quickstart](https://www.jumpserver.com/docs/v4/quickstart) with these narrower permissions. Menu labels may vary by build.
 
@@ -85,29 +73,26 @@ Follow the [JumpServer v4 quickstart](https://www.jumpserver.com/docs/v4/quickst
 
 | Symptom | Check |
 | --- | --- |
-| Installer interrupted | Inspect `sudo docker ps -a` and the installer directory. The helper stops on an existing installation. Preserve its config and data. |
-| No broker or connection timeout | Start JumpServer, rerun `sudo bash scripts/pam.sh up` after broker recreation and inspect `sudo docker network inspect novabank-pam_session`. Both Koko and the target must appear. |
+| Startup stalls or memory is tight | Check `python scripts/pam_desktop.py status` and Docker Desktop resource usage. Pause other workloads. Check port 8095 and the training subnet. Keep logs private. |
+| No broker or connection timeout | Run `python scripts/pam_desktop.py up` and inspect `docker network inspect novabank-pam-desktop_session`. Both Koko and the target must appear. |
 | Inventory or automated connectivity check fails | The target only accepts interactive menu sessions from the broker network. Test **Web CLI**. Automated shell commands and management tasks are deliberately unsupported. |
 | Permission denied | Check rule validity, user, asset and account. Confirm the imported private key corresponds to the mounted public key. Avoid re-generating a mismatched pair. |
 | No playback | Confirm the session ended, wait for processing and verify recording storage, disk space and reviewer permissions. Leave acceptance open until replay works. |
 
-**Pause and resume** from the VM repository root. Stop the target before taking down the broker. These commands preserve the key material and named volume.
+**Stop after the session.** The status command shows the project services. The down command removes the PAM containers and networks while preserving named volumes and local keys. It leaves the HR, midPoint and portal projects alone. Run `up` next time. The desktop services do not restart automatically with Docker.
 
-```bash
-sudo bash scripts/pam.sh down
-sudo /opt/jumpserver-installer-v4.10.22/jmsctl.sh down
+```powershell
+python scripts/pam_desktop.py status
+python scripts/pam_desktop.py down
 ```
-
-```bash
-sudo /opt/jumpserver-installer-v4.10.22/jmsctl.sh start
-sudo bash scripts/pam.sh up
-```
-
-For final retirement, remove the authorization and asset account, archive only approved evidence and retire the disposable VM and its snapshots according to lab policy. Stopping containers alone leaves stored keys and recordings on disk.
 
 ## 4. Test credential scope and monitoring
 
-Run on the physical PC with Docker Desktop in Linux container mode and Python 3.11+ from the repository root. This command works independently of JumpServer. The first run downloads two images. On Linux use `python3` with Docker access.
+For the smallest run, stop JumpServer and run the first command. Add the second exercise only when you want to test the Wazuh rules. It starts another independent run. On Linux use `python3` with Docker access.
+
+```powershell
+python scripts/pam_evidence.py
+```
 
 ```powershell
 python scripts/pam_evidence.py --wazuh
@@ -136,4 +121,27 @@ python tests/verify_ad_finance.py
 
 The in-memory tests simulate loss of confirmation after both add and removal, plus an interrupted grant followed by revocation. They verify that retries avoid duplicate writes and respect the changed decision. These tests leave your live directory untouched.
 
-**Acceptance boundary.** CI verifies the SSH target using a stand-in network peer and exercises recovery with a simulated directory. Confirm the real JumpServer session, recording and withdrawal on your own VM before presenting them as verified.
+**Acceptance boundary.** CI checks the Compose deployment on Linux, the restricted SSH menu, credential rules and simulated AD recovery. Verify operator sign-in, session playback and withdrawal interactively on your PC before presenting them as validated.
+
+## Production design
+
+**Deploy JumpServer separately in a protected management zone**, with its own hardened hosts or dedicated cluster, separate from employee workstations, HR, midPoint, application hosts and the systems it manages. The desktop Compose overlay is for synthetic exercises only. The optional VM walkthrough shows deployment separation but still uses lab settings.
+
+```mermaid
+flowchart TD
+    Admin["Managed admin workstation"] -->|"TLS and MFA"| Gateway["Dedicated JumpServer gateway"]
+    IGA["Approved, time-limited access"] -->|"Policy"| Gateway
+    Vault["Managed credential vault"] -->|"Scoped credentials"| Gateway
+    Gateway -->|"Allowlisted management ports"| Targets["Managed servers"]
+    Gateway -->|"Session and decision events"| SIEM["Independent monitoring"]
+    Gateway -->|"Protected recordings"| Archive["Restricted audit storage"]
+    Auditor["Independent reviewer"] --> Archive
+```
+
+- Require named administrative identities, phishing-resistant MFA, trusted HTTPS and short approvals scoped to a target, account and protocol. Revoke expired authorizations and terminate sessions when required.
+- Restrict management interfaces to approved gateways. Block routine direct access from user networks. Maintain separately controlled, monitored emergency access and test it.
+- Store and rotate target credentials in a hardened vault. Avoid shared local keys. Separate administration, approvals and audit review.
+- Forward security events to an independently managed SIEM. Encrypt and protect recordings from alteration. Define access, retention, privacy and deletion controls.
+- Size for concurrent sessions, test failover and restores, patch supported releases and monitor availability. Never expose the local lab by changing its bind address.
+
+These are target controls. The desktop lab has no live vault integration, corporate SSO or continuous event forwarding. See [Microsoft privileged access guidance](https://learn.microsoft.com/en-us/security/zero-trust/security-concept-privileged-access), [JumpServer authentication policies](https://www.jumpserver.com/docs/v4/security/auth-security) and [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).

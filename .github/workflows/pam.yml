@@ -1,4 +1,4 @@
-name: PAM training target
+name: PAM desktop and evidence
 on:
   push:
     paths:

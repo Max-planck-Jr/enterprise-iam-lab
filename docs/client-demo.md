@@ -53,12 +53,12 @@ An engineer must preview and apply each AD change between scenes. For a command-
 
 ## Show a controlled session
 
-Prepare the [PAM rehearsal](privileged-access.md) in advance. Use separate browser profiles for administration and the operator. Keep installation output and private keys off screen.
+Prepare the [PAM rehearsal](privileged-access.md) in advance. On a smaller workstation, generate the credential report first, let the temporary containers exit, then start JumpServer. The demo needs no additional VM. Explain that a [production bastion](privileged-access.md#production-design) runs separately from managed systems. Use separate browser profiles for administration and the operator. Keep installation output and private keys off screen.
 
 1. Show that the operator cannot see the settlement asset. Open the narrow authorization in the admin view and show its expiry.
 2. Enable the rule. In the operator browser refresh Web Terminal and open **ops01**. Select **1** to view the synthetic settlement and **2** to close. The operator never handles a server password.
 3. Show the session ID, operator and playback in the audit view. Disable the rule and confirm that a fresh connection is unavailable.
-4. Open the separately generated [credential report](privileged-access.md#4-test-credential-scope-and-monitoring). Show the two permitted versions and the blocked write. Explain that this is a separate policy test using synthetic data. The Wazuh results cover these credential events only.
+4. Open the separately generated [credential report](privileged-access.md#4-test-credential-scope-and-monitoring). Show the two permitted versions and the blocked write. Explain that this is a separate policy test using synthetic data. Only discuss Wazuh matches if the report was generated with the optional rule test. The results cover these credential events only.
 
 ## Engineer rehearsal
 

@@ -14,7 +14,7 @@
 
 ## Phase 5 progress
 
-[Privileged access and monitoring](privileged-access.md) adds an isolated SSH training asset for JumpServer, a short-lived OpenBao policy exercise, offline Wazuh rule checks and interrupted AD write tests. Verify the actual JumpServer grant, playback and withdrawal in a dedicated VM. Persistent credential management, live log forwarding and AD integration with the bastion remain future work.
+[Privileged access and monitoring](privileged-access.md) adds an isolated SSH training asset for JumpServer, a short-lived OpenBao policy exercise, offline Wazuh rule checks and interrupted AD write tests. Use the on-demand Docker Desktop project to verify the JumpServer grant, playback and withdrawal. A dedicated VM is optional for rehearsal. [Production requires separate management infrastructure](privileged-access.md#production-design). Persistent credential management, live log forwarding and AD integration with the bastion remain future work.
 
 ## Phase 4 progress
 

@@ -54,7 +54,7 @@ flowchart TD
     end
 ```
 
-The [PAM lab](privileged-access.md) uses local JumpServer accounts and a dedicated target key. OpenBao writes disposable training data. Wazuh tests sanitized events in an isolated manager. Future work includes managing live target credentials, forwarding session metadata, and validating AD-backed sign-in.
+The [PAM lab](privileged-access.md) runs only when requested. Its Docker Desktop project combines the core and task processes, exposes the browser on loopback and keeps the SSH target on a private container network. It uses local JumpServer accounts and a dedicated target key. A shared workstation is a lab compromise. [Deploy the bastion separately in production](privileged-access.md#production-design). OpenBao writes disposable training data. Wazuh tests sanitized events in an isolated manager. Future work includes managing live target credentials, forwarding session metadata, and validating AD-backed sign-in.
 
 ## Non-human identity posture
 

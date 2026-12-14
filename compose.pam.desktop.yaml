@@ -67,6 +67,7 @@ services:
   koko:
     image: jumpserver/koko:v4.10.22-ce@sha256:183ecb5d94754eb9464d5e9533e76caa75e6fab8ea55893071e20ae7188acc3a
     hostname: nb-koko
+    restart: "on-failure:3"
     environment:
       CORE_HOST: http://core:8080
       KOKO_PRIVILEGED: "false"
