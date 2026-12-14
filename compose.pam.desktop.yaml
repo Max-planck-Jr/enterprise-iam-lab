@@ -35,7 +35,14 @@ services:
 
   core:
     image: jumpserver/core:v4.10.22-ce@sha256:bdb068c0e98fb6f341676a26cb89c4233598b6fb78dfc9ea51d5c5d48cf3dd22
-    command: ["start", "all"]
+    # On a blank DB, JumpServer loads terminal settings before creating its host
+    # key. Finish the migration and key initialization before workers read them.
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        python jms upgrade_db
+        python apps/manage.py shell -c "from settings.models import Setting; assert Setting.objects.filter(name='TERMINAL_HOST_KEY').exists()"
+        exec ./entrypoint.sh start all
     environment:
       SECRET_KEY: ${NB_PAM_KEY:?Run the desktop helper}
       BOOTSTRAP_TOKEN: ${NB_PAM_BOOTSTRAP:?Run the desktop helper}

@@ -5,6 +5,7 @@ compose=(docker compose -p novabank-pam-desktop --env-file secrets/pam/desktop.e
 diagnose() {
     "${compose[@]}" ps -a
     "${compose[@]}" logs --tail 20 koko web | grep -Eiv 'key|token|password|secret|authorization' || true
+    "${compose[@]}" logs --tail 20 koko | grep -q "Parse Terminal private key failed" && echo "Missing or malformed terminal host key" || true
     "${compose[@]}" logs --tail 40 | grep -Ei 'error|failed|not found|permission denied|exception|unknown|invalid|critical' | grep -Eiv 'key|token|password|secret|authorization' || true
 }
 trap diagnose ERR
