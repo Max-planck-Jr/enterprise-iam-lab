@@ -1,0 +1,114 @@
+# Overlay for compose.pam.yaml. Use scripts/pam_desktop.py to initialize and start it.
+x-health: &health
+  interval: 10s
+  timeout: 8s
+  retries: 6
+  start_period: 30s
+
+services:
+  ops01:
+    restart: "no"
+
+  postgresql:
+    image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    environment:
+      POSTGRES_DB: jumpserver
+      POSTGRES_PASSWORD: ${NB_PAM_DB:?Run the desktop helper}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "jumpserver", "-h", "127.0.0.1"]
+
+  redis:
+    image: redis:7.4.12-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+    environment:
+      REDISCLI_AUTH: ${NB_PAM_CACHE:?Run the desktop helper}
+    command: ["sh", "-ec", "exec redis-server --requirepass \"$$REDISCLI_AUTH\""]
+    volumes:
+      - redisdata:/data
+    networks: [backend]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+
+  core:
+    image: jumpserver/core:v4.10.22-ce@sha256:bdb068c0e98fb6f341676a26cb89c4233598b6fb78dfc9ea51d5c5d48cf3dd22
+    command: ["start", "all"]
+    environment:
+      SECRET_KEY: ${NB_PAM_KEY:?Run the desktop helper}
+      BOOTSTRAP_TOKEN: ${NB_PAM_BOOTSTRAP:?Run the desktop helper}
+      DB_ENGINE: postgresql
+      DB_HOST: postgresql
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_NAME: jumpserver
+      DB_PASSWORD: ${NB_PAM_DB}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${NB_PAM_CACHE}
+      LANGUAGE_CODE: en
+      TIME_ZONE: UTC
+      CORE_WORKER: "1"
+      CELERY_WORKER_COUNT: "1"
+      DOMAINS: "127.0.0.1:8095"
+    depends_on:
+      postgresql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - coredata:/opt/jumpserver/data
+    networks: [backend, control]
+    healthcheck:
+      <<: *health
+      start_period: 240s
+      test: ["CMD", "check", "http://localhost:8080/api/health/"]
+
+  koko:
+    image: jumpserver/koko:v4.10.22-ce@sha256:183ecb5d94754eb9464d5e9533e76caa75e6fab8ea55893071e20ae7188acc3a
+    hostname: nb-koko
+    environment:
+      CORE_HOST: http://core:8080
+      BOOTSTRAP_TOKEN: ${NB_PAM_BOOTSTRAP}
+      LANGUAGE_CODE: en
+    volumes:
+      - kokodata:/opt/koko/data
+    networks: [control, session]
+    depends_on:
+      core: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "check", "http://localhost:5000/koko/health/"]
+
+  web:
+    image: jumpserver/web:v4.10.22-ce@sha256:32357afdb44a13170b8933eb7c277b25785c3a2aea42ebf37d65654a2034fa79
+    ports:
+      - "127.0.0.1:8095:80"
+    environment:
+      HTTP_PORT: "80"
+      CORE_ENABLED: "1"
+      KOKO_ENABLED: "1"
+      LION_ENABLED: "0"
+      CHEN_ENABLED: "0"
+      RAZOR_ENABLED: "0"
+      KAEL_ENABLED: "0"
+      USE_XPACK: "0"
+      USE_LB: "1"
+    volumes:
+      - coredata:/opt/jumpserver/data:ro
+    networks: [control, frontend]
+    depends_on:
+      koko: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "check", "http://localhost/web/health/"]
+
+networks:
+  frontend: {}
+  backend: {internal: true}
+  control: {internal: true}
+volumes:
+  pgdata:
+  redisdata:
+  coredata:
+  kokodata:

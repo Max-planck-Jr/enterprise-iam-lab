@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - compose.pam.yaml
+      - compose.pam.desktop.yaml
+      - scripts/pam_desktop.py
+      - tests/verify_pam_desktop.sh
       - infrastructure/pam/**
       - infrastructure/wazuh/**
       - scripts/pam_evidence.py
@@ -13,6 +16,9 @@ on:
   pull_request:
     paths:
       - compose.pam.yaml
+      - compose.pam.desktop.yaml
+      - scripts/pam_desktop.py
+      - tests/verify_pam_desktop.sh
       - infrastructure/pam/**
       - infrastructure/wazuh/**
       - scripts/pam_evidence.py
@@ -37,3 +43,9 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       - run: python3 tests/verify_pam_evidence.py
       - run: python3 scripts/pam_evidence.py --wazuh
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: bash tests/verify_pam_desktop.sh
