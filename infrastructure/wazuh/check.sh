@@ -1,9 +1,12 @@
 #!/bin/bash
 # Disposable manager image only. No dashboard, agents, indexer or published ports.
 set -eu
+# Restore the factory config normally populated by the image entrypoint.
+bash /etc/cont-init.d/0-wazuh-init >/dev/null
 cd /var/ossec
 cp /lab/novabank_rules.xml etc/rules/
 bin/wazuh-analysisd -t
+bin/wazuh-db
 bin/wazuh-analysisd
 for attempt in {1..30}; do
     if [[ -S queue/sockets/logtest ]]; then break; fi
