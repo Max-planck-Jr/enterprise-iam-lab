@@ -69,6 +69,7 @@ services:
     hostname: nb-koko
     environment:
       CORE_HOST: http://core:8080
+      KOKO_PRIVILEGED: "false"
       BOOTSTRAP_TOKEN: ${NB_PAM_BOOTSTRAP}
       LANGUAGE_CODE: en
     volumes:

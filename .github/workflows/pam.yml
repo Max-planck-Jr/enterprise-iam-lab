@@ -6,6 +6,7 @@ on:
       - compose.pam.desktop.yaml
       - scripts/pam_desktop.py
       - tests/verify_pam_desktop.sh
+      - tests/verify_desktop_setup.py
       - infrastructure/pam/**
       - infrastructure/wazuh/**
       - scripts/pam_evidence.py
@@ -19,6 +20,7 @@ on:
       - compose.pam.desktop.yaml
       - scripts/pam_desktop.py
       - tests/verify_pam_desktop.sh
+      - tests/verify_desktop_setup.py
       - infrastructure/pam/**
       - infrastructure/wazuh/**
       - scripts/pam_evidence.py
@@ -48,4 +50,5 @@ jobs:
     timeout-minutes: 16
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: python3 tests/verify_desktop_setup.py
       - run: bash tests/verify_pam_desktop.sh
