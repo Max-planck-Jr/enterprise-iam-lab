@@ -4,6 +4,8 @@ on:
     paths:
       - compose.pam.yaml
       - infrastructure/pam/**
+      - infrastructure/wazuh/**
+      - scripts/pam_evidence.py
       - scripts/pam.sh
       - tests/verify_pam.sh
       - .github/workflows/pam.yml
@@ -11,6 +13,8 @@ on:
     paths:
       - compose.pam.yaml
       - infrastructure/pam/**
+      - infrastructure/wazuh/**
+      - scripts/pam_evidence.py
       - scripts/pam.sh
       - tests/verify_pam.sh
       - .github/workflows/pam.yml
@@ -24,3 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       - run: bash tests/verify_pam.sh
+  credential-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: python3 scripts/pam_evidence.py --wazuh

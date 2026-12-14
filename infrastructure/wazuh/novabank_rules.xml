@@ -1,0 +1,19 @@
+<group name="novabank,pam,">
+  <rule id="100510" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="nb_source">^novabank.openbao$</field>
+    <field name="nb_policy">^settlement-writer$</field>
+    <description>NovaBank training credential event</description>
+  </rule>
+  <rule id="100511" level="3">
+    <if_sid>100510</if_sid>
+    <field name="nb_result">^allowed$</field>
+    <field name="nb_path">^training/data/ops01$</field>
+    <description>NovaBank training credential written, version $(nb_version)</description>
+  </rule>
+  <rule id="100512" level="7">
+    <if_sid>100510</if_sid>
+    <field name="nb_result">^denied$</field>
+    <description>NovaBank training credential write denied outside the approved scope</description>
+  </rule>
+</group>
