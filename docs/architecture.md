@@ -33,9 +33,9 @@ flowchart TD
 | Employment status, job code, department, manager, and effective dates | OrangeHRM, backed by MariaDB |
 | Identity correlation, assigned roles, approval history, segregation of duties, and certification | midPoint, backed by PostgreSQL |
 | Account state and directory group membership | The target directory records what was actually applied. midPoint reconciles managed access against that state. |
-| Sign-in and application authorization | Okta or Entra authenticates the user. Each app enforces its entitlements. |
+| Sign-in and application authorization | Okta or Entra handles cloud sign-in. IIS uses Windows Authentication and checks the AD Finance group for the on-premises page. |
 
-Nextcloud, a finance app, an employee portal, and a SCIM demo target are proposed application surfaces. The [IIS Finance example](ad-finance.md) uses Windows Authentication and a dedicated AD group. The lab bridge manages direct Finance group membership for pre-staged AD accounts. Native ConnId account lifecycle provisioning remains part of the target design. Nginx is proposed for local routing. Use SAML or OIDC for sign-in and SCIM where the application supports account provisioning. Assign a single provisioning authority for each downstream entitlement before enabling a connector.
+Nextcloud, a finance app, an employee portal, and a SCIM demo target are proposed application surfaces. The [IIS Finance example](ad-finance.md) uses Windows Authentication and a dedicated AD group. The bridge reconciles direct Finance group membership for one pre-staged AD account per run. It reads midPoint and applies changes over LDAPS only with `--apply`. IIS checks the employee’s Windows token independently. [Trace the approval, group change and sign-in](ad-finance.md#who-controls-access). Native ConnId account lifecycle provisioning remains part of the target design. Nginx is proposed for local routing. Use SAML or OIDC for sign-in and SCIM where the application supports account provisioning. Assign a single provisioning authority for each downstream entitlement before enabling a connector.
 
 ## Privileged access and evidence
 

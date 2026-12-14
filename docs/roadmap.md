@@ -23,7 +23,7 @@ The local lab supports [HR intake and profile updates](hr-sync.md) and [Finance 
 ## Phase 1 readiness
 
 - **Local workstation.** Check Docker Engine and Compose with `docker version` and `docker compose version`. The client and Docker server must both respond before the container deployment is verified.
-- **Windows integration host.** Confirm a Windows Server VM can be created on an isolated lab network before starting the AD and IIS milestone.
+- **Windows integration host.** Verify [both Windows VMs and the physical bridge PC](ad-troubleshooting.md) share the intended lab network. Record a denial, a verified grant and a verified revocation with fresh employee sign-ins.
 - **Network.** Keep internal databases on a Compose network. Start with host-only service bindings and introduce VM or cloud reachability only for the flows that require it.
 - **Source control.** Commit synthetic fixtures and placeholder configuration. Keep environment files, private keys, and local credentials out of Git.
 - **Cloud tenants.** Use the dedicated Okta lab tenant for integration testing. Microsoft Entra ID is the final phase.

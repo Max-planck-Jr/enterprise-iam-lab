@@ -34,7 +34,7 @@ docker compose start
 | [Scheduled HR intake](docs/hr-sync.md) | Identity intake, optional profile updates, and Windows scheduling |
 | [Joiner policy](docs/joiner-policy.md) | Activation, automatic Finance request submission, and owner approval |
 | [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
-| [Active Directory and IIS](docs/ad-finance.md) | Reconcile Finance group membership and enforce Windows access to an on-premises page |
+| [Active Directory and IIS](docs/ad-finance.md) | [Set up VMware and Windows](docs/ad-finance.md#1-connect-the-two-servers), demonstrate a Finance grant and revocation, or [troubleshoot connectivity, LDAPS and IIS sign-in](docs/ad-troubleshooting.md) |
 | [Finance mover](docs/mover.md) | Verify an HR transfer, remove Finance access, and retain the portal baseline |
 | [Finance access certification](docs/finance-access-review.md) | Review existing Finance access and verify the resulting Okta removal |
 | [Okta reconciliation](docs/okta-reconciliation.md) | Compare governed memberships with the managed group rosters and save a browser report |

@@ -40,7 +40,16 @@ Use the [Finance access review walkthrough](finance-access-review.md) to show a 
 
 ## Show on-premises access
 
-Follow the [AD and IIS walkthrough](ad-finance.md) to show a governed Finance assignment reaching a Windows application. Use fresh Windows sign-ins to show the page denied before provisioning, available after provisioning, and denied after removal.
+Use the [AD and IIS walkthrough](ad-finance.md#6-demonstrate-grant-and-revocation) to rehearse with one synthetic employee. Keep the midPoint case, AD group Members tab and employee browser ready. Keep administration and employee sessions separate.
+
+| Show the audience | Explain the decision |
+| --- | --- |
+| A signed-in employee is denied and absent from the Finance group | A Windows account alone does not grant access to financial reports. |
+| The Finance owner approves in midPoint | Approval records who authorized access. Provisioning is still pending. |
+| Refresh the AD group and open the page in a fresh employee session | Once the bridge confirms membership, IIS allows the employee to see the Finance page. |
+| Remove the role, verify group removal and repeat the fresh sign-in | The Windows account still works. Finance access has ended. |
+
+An engineer must preview and apply each AD change between scenes. For a command-free presentation, prepare verified snapshots of each stage during rehearsal and label them as recorded evidence. The Okta worker does not update AD. [Resolve connectivity and sign-in issues before presenting](ad-troubleshooting.md).
 
 ## Engineer rehearsal
 

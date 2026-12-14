@@ -9,7 +9,7 @@
 | Check Finance eligibility and submit the role request | The `request-finance --apply` command evaluates OrangeHRM subunit membership and opens the case when it runs. The operator can launch this command or schedule it separately. |
 | Approve or reject the request | The Finance owner decides in midPoint. Approval assigns the midPoint role. |
 
-The local demo ends at midPoint role assignment. Downstream application provisioning is planned.
+This walkthrough ends at midPoint role assignment. Continue with [Okta provisioning](okta-provisioning.md) or [AD and IIS reconciliation](ad-finance.md).
 
 ```mermaid
 flowchart TD
