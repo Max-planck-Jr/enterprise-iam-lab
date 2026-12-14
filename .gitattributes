@@ -1,1 +1,2 @@
 *.sh text eol=lf
+infrastructure/pam/sshd_config text eol=lf

@@ -1,0 +1,14 @@
+HostKey /var/lib/novabank/host_ed25519
+AllowUsers nbops
+AuthenticationMethods publickey
+AuthorizedKeysFile /etc/ssh/novabank.pub
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+DisableForwarding yes
+PermitTunnel no
+PermitUserRC no
+PrintMotd no
+PrintLastLog no
+MaxSessions 1
+ForceCommand /usr/local/bin/console.sh

@@ -1,0 +1,25 @@
+name: novabank-pam
+services:
+  ops01:
+    build: ./infrastructure/pam
+    hostname: ops01
+    restart: unless-stopped
+    volumes:
+      - ./secrets/pam/operator.pub:/run/novabank.pub:ro
+      - hostkeys:/var/lib/novabank
+    networks:
+      session:
+        ipv4_address: 172.30.77.10
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 2 -t ed25519 127.0.0.1 2>/dev/null | grep -q ssh-ed25519"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+volumes:
+  hostkeys:
+networks:
+  session:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.77.0/24

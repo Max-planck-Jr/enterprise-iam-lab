@@ -1,0 +1,26 @@
+name: PAM training target
+on:
+  push:
+    paths:
+      - compose.pam.yaml
+      - infrastructure/pam/**
+      - scripts/pam.sh
+      - tests/verify_pam.sh
+      - .github/workflows/pam.yml
+  pull_request:
+    paths:
+      - compose.pam.yaml
+      - infrastructure/pam/**
+      - scripts/pam.sh
+      - tests/verify_pam.sh
+      - .github/workflows/pam.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ssh-target:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: bash tests/verify_pam.sh

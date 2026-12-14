@@ -53,6 +53,38 @@ class ActiveDirectoryFinanceTest(unittest.TestCase):
         self.assertEqual(self.run_reconciliation(), "VERIFIED_REMOVED")
         self.assertEqual(self.run_reconciliation(), "ABSENT")
 
+    def test_lost_acknowledgement_rechecks_membership_and_governance(self):
+        # The directory committed the change, then transport failed before verification.
+        modify = self.ad.modify
+
+        def interrupted(*args, **kwargs):
+            self.assertTrue(modify(*args, **kwargs))
+            raise ConnectionError("lost reply")
+
+        self.ad.modify = Mock(side_effect=interrupted)
+        self.identity["roleMembershipRef"].append({"oid": FINANCE_OID})
+        with self.assertRaises(ConnectionError):
+            self.run_reconciliation()
+        self.assertEqual(self.run_reconciliation(apply=False), "PRESENT")
+        self.assertEqual(self.run_reconciliation(), "PRESENT")
+        self.ad.modify.assert_called_once()
+
+        self.identity["roleMembershipRef"].pop()
+        self.assertEqual(self.run_reconciliation(apply=False), "WOULD_REMOVE")
+        with self.assertRaises(ConnectionError):
+            self.run_reconciliation()
+        self.assertEqual(self.run_reconciliation(), "ABSENT")
+        self.assertEqual(self.ad.modify.call_count, 2)
+
+    def test_lost_grant_before_commit_does_not_replay_after_revocation(self):
+        self.ad.modify = Mock(side_effect=ConnectionError("no response"))
+        self.identity["roleMembershipRef"].append({"oid": FINANCE_OID})
+        with self.assertRaises(ConnectionError):
+            self.run_reconciliation()
+        self.identity["roleMembershipRef"].pop()
+        self.assertEqual(self.run_reconciliation(), "ABSENT")
+        self.ad.modify.assert_called_once()
+
     def test_disabled_target_cannot_receive_membership(self):
         self.identity["roleMembershipRef"].append({"oid": FINANCE_OID})
         self.ad.strategy.entries[USER]["userAccountControl"] = [b"514"]
