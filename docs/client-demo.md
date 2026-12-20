@@ -65,8 +65,8 @@ Prepare the [PAM rehearsal](privileged-access.md) in advance. On a smaller works
 Prepare the [synthetic report](ai-discovery.md) before the meeting. Open the **Initial review** tab and keep the synthetic banner visible.
 
 1. Select **Agents only**. Expand **Finance Briefing** to show who approved read access. Open **Payment Assistant** to show the extra payment permission.
-2. Open **Local Research Bot**. Explain that the security review found a running agent that was explicitly denied. Scroll to the Fortinet events. A connection to an AI service still requires investigation to identify the actor.
-3. Choose **After remediation**. Show that payment write access is gone and the local bot has been disabled. Filter **Needs attention**. The browser consent still needs a decision. Point to **Evidence coverage** to explain why an unmonitored source remains a gap.
+2. Open **Local Research Bot**. Explain that the security review found a running agent that was explicitly denied. Scroll to **CrowdStrike Falcon · ISPM observations**. Show the endpoint alias and the linked MCP server. The agent record shows where the tool was seen. The separate security decision explains why the access was denied.
+3. Choose **After remediation**. Show that payment write access is gone and the local bot has been disabled. Filter **Needs attention**. The browser consent still needs a decision. The historical Falcon observation remains visible after containment. Point to **Evidence coverage** to explain why an unmonitored source remains a gap.
 
 Use this closing question with clients. “Who would own the investigation if an AI tool could read Finance mail today?”
 

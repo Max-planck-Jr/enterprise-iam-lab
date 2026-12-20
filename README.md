@@ -27,7 +27,7 @@ docker compose start
 
 ## Present AI agent discovery
 
-Run `python scripts/ai_discovery.py demo --open` with Python 3.10+ for an offline browser walkthrough of three synthetic agents. The [Phase 6 guide](docs/ai-discovery.md) explains how to check live ISPM coverage, review Fortinet events and verify access changes.
+Run `python scripts/ai_discovery.py demo --open` with Python 3.10+ for an offline browser walkthrough of three synthetic agents. The [Phase 6 guide](docs/ai-discovery.md) explains how to check live ISPM coverage, review CrowdStrike Falcon endpoint and MCP evidence and verify access changes.
 
 ## Start here
 
@@ -40,7 +40,7 @@ Run `python scripts/ai_discovery.py demo --open` with Python 3.10+ for an offlin
 | [Okta provisioning](docs/okta-provisioning.md) | Service app setup, OAuth token generation with DPoP, provisioning preview, and verification |
 | [Active Directory and IIS](docs/ad-finance.md) | [Set up VMware and Windows](docs/ad-finance.md#1-connect-the-two-servers), demonstrate a Finance grant and revocation, or [troubleshoot connectivity, LDAPS and IIS sign-in](docs/ad-troubleshooting.md) |
 | [Privileged access and monitoring](docs/privileged-access.md) | Start JumpServer on demand in Docker Desktop, run OpenBao separately and test optional Wazuh rules. See the [production isolation design](docs/privileged-access.md#production-design). |
-| [AI agents and shadow AI](docs/ai-discovery.md) | Review builder and endpoint agents, browser grants, MCP tools, Fortinet activity and optional Okta registrations |
+| [AI agents and shadow AI](docs/ai-discovery.md) | Review builder and endpoint agents, browser grants, MCP servers observed through CrowdStrike Falcon and optional Okta registrations |
 | [Finance mover](docs/mover.md) | Verify an HR transfer, remove Finance access, and retain the portal baseline |
 | [Finance access certification](docs/finance-access-review.md) | Review existing Finance access and verify the resulting Okta removal |
 | [Okta reconciliation](docs/okta-reconciliation.md) | Compare governed memberships with the managed group rosters and save a browser report |

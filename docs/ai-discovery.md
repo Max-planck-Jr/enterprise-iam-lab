@@ -18,13 +18,13 @@ If the browser stays closed, open `secrets\ai-demo.html`. Select a row to see th
 | Notes Assistant | A browser consent granted mail and offline access | Still open pending review |
 | Local Files Server | An MCP server exposes file access | Its operator verified containment |
 
-The first view has three agent records, one confirmed shadow agent and four open inventory findings. The recheck keeps three agent records, with one finding still open. The same three Fortinet events appear in both views as historical context. The unlinked Okta registration is a separate mapping task. Neither contributes to the inventory finding count.
+The first view has three agent records, one confirmed shadow agent and four open inventory findings. The recheck keeps three agent records, with one finding still open. Both views preserve the same historical CrowdStrike Falcon observation of a lab device and its linked MCP server. The unlinked Okta registration is a separate mapping task. Neither contributes to the inventory finding count.
 
 ## 1. Find the sources in your tenant
 
 1. Open your existing **Okta Identity Security Posture Management** console from your organization's assigned launch link. Check that the selected organization is the lab. Use an account authorized to view the inventory. The NovaBank Employee Portal and the Okta API Services application are separate from this console.
 2. Open **Settings → Sources Gallery**. Some guides use **Integration gallery**. Inspect configured instances, status, last successful collection, permissions and the scope of included assets. A gallery tile alone does not establish that a source is collecting data.
-3. Look for **Fortinet**, **FortiGate**, **FortiAnalyzer** or **FortiSASE**. Record the exact label and whether the record identifies a workload or an application event. If Fortinet is visible only in another security console, use [the file path below](#3-check-fortinet-evidence). If you see **CrowdStrike Falcon**, that is a different product. Leave existing integrations intact.
+3. Find **CrowdStrike Falcon** and inspect the existing connection. Confirm which lab devices it covers and the latest successful refresh. Leave the configuration unchanged during this read-only exercise. Follow [the Falcon walkthrough](#3-check-crowdstrike-falcon-evidence) to compare endpoint and server records.
 4. Open **Inventory → AI agents**. Check the available views below. Older consoles may use **Discovered agents** for builder records. Inspect a detail panel and the source identifier before counting an agent. If the menu is missing, verify your console, tenant, role and feature availability with the lab administrator.
 5. For each channel, record the collection window in UTC, included devices or tenants, exclusions, latest successful refresh and a known test case. Use the same boundaries at reassessment. Keep any gaps visible to the presenter.
 
@@ -38,37 +38,52 @@ The first view has three agent records, one confirmed shadow agent and four open
 | Managed Chrome → **Browser OAuth grants** | Have the browser administrator check the [Secure Access Monitor deployment](https://help.okta.com/ispm/en-us/content/topics/ispm/configure-sam-plugin.htm) for a pilot profile, including certificate and extension policy. Use an existing [AI-tagged grant](https://help.okta.com/ispm/en-us/content/topics/ispm/shadow-ai-apps.htm) or an approved low-privilege test consent with a synthetic account. Check client, resource, consenting user, time and scopes. | An OAuth grant can expose data even when no agent was registered. Visits, unmanaged profiles, prior consents and API-key use require separate evidence. Never relax consent restrictions for this demo. |
 | Endpoint → **Endpoint agents** | If [CrowdStrike Falcon](https://help.okta.com/ispm/en-us/content/topics/ispm/connect-crowdstrike-falcon.htm) is connected, check the covered lab device, supported application and collection time. Open the agent and match its device and user. | Availability depends on licensed telemetry and connector permissions. If unavailable, keep the gap and use a validated alternative inventory. |
 | Tool access → **MCP servers** | With Falcon Insight coverage, pivot from a supported endpoint agent to its Model Context Protocol server and review activity. Confirm exposed tools, credentials and data boundaries with the operator. | Falcon Discover alone does not establish MCP coverage. A server may serve several agents. Never count the server as an agent. |
-| Network, secure web gateway or CASB | Review Fortinet GenAI signatures, including MCP or Agent2Agent (A2A) where supported. Trace the time, device and principal to independent workload evidence. | A browser user can cause the same event. Off-network devices, local models and unclassified encrypted flows may be invisible. |
 | Custom, embedded, cloud or unattended workload | Reconcile approved service inventories, cloud runtimes, deployment records, model gateway usage, OAuth clients, machine accounts and key metadata with the service owner. Use `custom` only after verifying an actual agent. | These are supplemental operator checks. A repository, a service account, a key or a model call alone goes into `signal`. Never import key material. |
 | Okta agent registry | If enabled, compare agent IDs with [the read-only registry check](#5-optional-okta-registration-check). Investigate unlinked registrations and missing mappings. | Registration, operation and business approval are three separate facts. |
 
 A tool used outside the approved process is shadow AI. For this lab, a **confirmed shadow agent** requires an identified active agent and an explicit denial from the responsible reviewer. An agent awaiting validation is a **potential shadow**. Keep AI application use, browser grants and tool activity visible even if no agent can be attributed. No single connector gives complete visibility.
 
-## 3. Check Fortinet evidence
+## 3. Check CrowdStrike Falcon evidence
 
-Start with the exact source identified in step 1. Use the existing configuration. Do not enable traffic inspection or send sample prompts to a public service for this exercise.
+**Start in the Okta ISPM console.** CrowdStrike Falcon supplies the endpoint telemetry. Okta displays the results in two related inventories. For this exercise, use your existing connection. No Falcon API credentials, new sensor installation or additional VM are needed to review those records.
 
-1. In the Fortinet console, use application-control events for a short authorized lab window. If an analyst supplies the data, ask for a reduced export with `appcat`, `app` and `action` only. Retain the event reference and collection window in the private investigation record.
-2. Create the private workspace if needed. Save the export as `secrets\fortinet.csv` in UTF-8. A FortiOS text export with one `key=value` event per line can instead use `secrets\fortinet.log`. Use the matching filename in the command.
-3. If the data comes from FortiSASE or a custom integration, verify how its fields map before renaming them. If only a finding is available, record it as `signal` in the inventory. Do not convert a dashboard total into individual agent records.
+1. Open **Inventory → AI Agents → Endpoint Agents**. Check the **Source** column for **CrowdStrike Falcon**. Choose an authorized test device. Review its agent platform, linked identity, operating system, last activity and MCP servers. Expand any hidden server list before recording it. A linked identity is a starting point for investigation. Confirm the accountable owner separately.
+2. Open **MCP Servers**. Find one of those servers. Check the source, last activity, linked agent count and endpoint user count. The two counts represent different populations. An agent can reach several servers, so summing the counts across rows can overstate coverage.
+3. Compare the activity dates with the collection window. If the inventory shows old activity or zero activity in the last three months, check connector freshness and confirm whether the tenant uses sample data. Treat these rows as historical until a fresh authorized test appears.
+4. For a live check, ask the pilot user to open an already approved, supported tool on an enrolled lab device and perform an approved read of synthetic data through a test MCP server. Note the UTC time. After collection, match the endpoint and server to that window. If only endpoint data appears, check the [Falcon connector prerequisites](https://help.okta.com/ispm/en-us/content/topics/ispm/connect-crowdstrike-falcon.htm). Falcon Discover alone can supply endpoint agent inventory. MCP server discovery requires Falcon Insight coverage.
+5. Check browser consent separately in **Browser OAuth grants**. Remove the **Last Seen** filter to inspect historical results, then narrow the list with **Is AI**. This view relies on Secure Access Monitor. It is independent of Falcon.
+
+### Optional local review of the two views
+
+Use **Export** in each view if permitted. Keep original exports private. Prepare one or both reduced UTF-8 CSVs using the exact column names below. These are lab templates, so map your tenant's headers before importing. If export is unavailable, transcribe a small authorized sample. The report does not call Falcon directly.
 
 ```powershell
 New-Item -ItemType Directory -Force -Path .\secrets | Out-Null
 ```
 
+**Endpoint Agents** → `secrets\crowdstrike-endpoints.csv` · [Synthetic example](../infrastructure/ispm/crowdstrike-endpoints.csv)
+
 ```csv
-appcat,app,action
-GenAI,OpenAI.ChatGPT_Post,pass
-GenAI,Protocol.MCP.Tools,block
+Source,Endpoint,Agent Platform,MCP Servers,Last Activity
+CrowdStrike Falcon,device-07,Local Research Bot,Local Files Server,2026-01-05T09:52:00Z
 ```
+
+**MCP Servers** → `secrets\crowdstrike-mcp.csv` · [Synthetic example](../infrastructure/ispm/crowdstrike-mcp.csv)
+
+```csv
+Source,Name,Linked Agents,Endpoint Users,Last Activity
+CrowdStrike Falcon,Local Files Server,1,1,2026-01-05T09:52:00Z
+```
+
+- Keep only Falcon rows. Use an endpoint alias in place of the real hostname and exclude user names, email addresses and raw URLs. Use one row per endpoint and platform pair, and one per server alias within a single source instance. Assign distinct aliases to different servers with the same display name.
+- Separate MCP server aliases with a vertical bar. Use `?` if the list is incomplete. Use an ISO timestamp with timezone for **Last Activity**, or `?` when only a relative date is available. Preserve zero counts. Never estimate an unknown count.
+- Use the command below for both files or omit the unavailable file. A missing export remains distinguishable from an empty export. The report rejects extra columns and duplicate keys.
 
 ```powershell
-python scripts/ai_discovery.py review --fortinet secrets/fortinet.csv --open
+python scripts/ai_discovery.py review --crowdstrike secrets/crowdstrike-endpoints.csv secrets/crowdstrike-mcp.csv --open
 ```
 
-The example produces one allowed and one blocked event with **zero agent records**. The parser groups events by signature and outcome. It accepts the exact `GenAI` category, counts skipped lines and keeps unfamiliar actions as unknown. Each matching line counts once. Use a single export to avoid double counting. Check unrecognized classifications and version-specific action names before drawing conclusions. A pass records the network control's decision, not a successful data transfer.
-
-[FortiOS GenAI application logs](https://docs.fortinet.com/document/fortigate/7.6.4/administration-guide/679448/protecting-genai-access-using-application-control) · [FortiOS MCP and A2A examples](https://docs.fortinet.com/document/fortigate/8.0.0/new-features/845410/agentic-ai-protocol-support-in-fortios)
+Open **CrowdStrike Falcon · ISPM observations** in the report. The example shows one endpoint observation and one server. The review queue stays empty until you add the [review worksheet](#4-review-ispm-evidence-locally). This keeps historical evidence separate from decisions. An observed agent can be approved, under investigation or explicitly denied. A server link alone cannot establish which data the agent read.
 
 ## 4. Review ISPM evidence locally
 
@@ -94,7 +109,7 @@ Fill `current.csv` with one observation per source record. Use aliases for devic
 python scripts/ai_discovery.py review --inventory secrets/current.csv --open
 ```
 
-Add `--fortinet secrets/fortinet.csv` when ready. Each review replaces `secrets\ai-review.html`. Check the generated time and source observation dates. Following a failed run, discard the previous output. Record counts describe supplied evidence only. A missing source, an empty export or a stale connector cannot certify the absence of shadow AI.
+Add `--crowdstrike secrets/crowdstrike-endpoints.csv secrets/crowdstrike-mcp.csv` to show Falcon evidence alongside the worksheet. Each review replaces `secrets\ai-review.html`. Check the generated time and source observation dates. Following a failed run, discard the previous output. Record counts describe supplied evidence only. A missing source, an empty export or a stale connector cannot certify the absence of shadow AI.
 
 **Data handling.** Keep exports, configuration, reports and private keys under the Git-ignored `secrets` directory with restricted local access. The HTML embeds labels, references, registration IDs and access details. Keep prompts, message content, personal addresses, URLs with query strings and credentials out of the worksheet. Present only the synthetic report publicly. Delete private working copies according to the agreed retention policy.
 

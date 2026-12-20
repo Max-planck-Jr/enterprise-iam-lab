@@ -62,11 +62,11 @@ The [PAM lab](privileged-access.md) runs only when requested. Its Docker Desktop
 flowchart TD
     Builder["Managed builders"] --> ISPM["Okta ISPM"]
     Chrome["Secure Access Monitor"] --> ISPM
-    Falcon["CrowdStrike Falcon"] --> ISPM
+    Falcon["CrowdStrike Falcon"] -->|"Endpoint agents and MCP servers"| ISPM
     ISPM -->|"Operator review"| Sheet["Normalized observations"]
     Others["Other workload evidence"] --> Sheet
     Sheet --> Review["Local AI review"]
-    Forti["Fortinet GenAI logs"] -->|"Event counts"| Review
+    ISPM -->|"Reduced Falcon exports"| Review
     Registry["Okta agent registry"] -->|"Optional ID check"| Review
     Review --> Decision{"Agent confirmed?"}
     Decision -->|No| Investigate["Trace activity to its source"]
@@ -75,4 +75,4 @@ flowchart TD
     Change -->|"Verify with fresh evidence"| Sheet
 ```
 
-[Phase 6](ai-discovery.md) combines the available sources on the engineer's workstation. Each ISPM path requires its own integration. A browser grant identifies consent, a Model Context Protocol server exposes tools, and a Fortinet event records activity. None alone identifies an autonomous workload. Agent records link to the optional registry only through a verified ID. Remediation stays with the authorized operator. Live source coverage and delegated access through Cross App Access require tenant validation.
+[Phase 6](ai-discovery.md) combines the available sources on the engineer's workstation. Each ISPM path requires its own integration. CrowdStrike Falcon supplies endpoint observations and, with Falcon Insight coverage, Model Context Protocol (MCP) server activity. The operator can supply reduced copies of these two ISPM views to the report. An observed link to a tool does not prove a grant, business approval or current use. Browser grants come from Secure Access Monitor. Agent records link to the optional registry only through a verified ID. Remediation stays with the authorized operator. Live source coverage and delegated access through Cross App Access require tenant validation.

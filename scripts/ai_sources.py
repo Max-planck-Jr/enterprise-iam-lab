@@ -1,11 +1,9 @@
 """Read-only evidence adapters. No calls to LLMs, endpoints or network appliances."""
 
-from collections import Counter
 import csv
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
-import shlex
 from urllib.parse import urlsplit
 
 from import_employee import call
@@ -89,43 +87,56 @@ def inventory(path):
     return records
 
 
-def fortinet(path):
-    """Count FortiOS application signatures without copying raw telemetry."""
-    counts = Counter()
-    skipped = 0
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        if path.suffix.lower() == ".csv":
+FALCON_HEADERS = {
+    "endpoints": ("Source", "Endpoint", "Agent Platform", "MCP Servers", "Last Activity"),
+    "servers": ("Source", "Name", "Linked Agents", "Endpoint Users", "Last Activity"),
+}
+
+
+def crowdstrike(paths):
+    """Read reduced Falcon observations from the two ISPM views, without user identities."""
+    result = {}
+    for path in paths:
+        with path.open(encoding="utf-8-sig", newline="") as stream:
             rows = csv.DictReader(stream, strict=True)
             fields = rows.fieldnames or []
-            if not {"appcat", "app", "action"} <= set(fields) or len(set(fields)) != len(fields):
-                raise ValueError("Expected Fortinet CSV columns appcat, app and action.")
-        else:
-            rows = (log_fields(line) for line in stream if line.strip())
-        for fields in rows:
-            if None in fields:
-                raise ValueError("Malformed Fortinet CSV record.")
-            app = fields.get("app") or ""
-            if (fields.get("appcat") != "GenAI"
-                    or not re.fullmatch(r"[a-zA-Z0-9_. +()-]{1,100}", app)):
-                skipped += 1
-                continue
-            action = (fields.get("action") or "").lower()
-            outcome = {"pass": "Allowed", "accept": "Allowed", "allow": "Allowed",
-                       "block": "Blocked", "blocked": "Blocked", "deny": "Blocked",
-                       "drop": "Blocked"}.get(action, "Unknown")
-            counts[app, outcome] += 1
-    return counts, skipped
-
-
-def log_fields(line):
-    fields = {}
-    for pair in shlex.split(line, comments=False):
-        name, sep, value = pair.partition("=")
-        if sep and name in ("appcat", "app", "action"):
-            if name in fields:
-                raise ValueError("Duplicate Fortinet field.")
-            fields[name] = value
-    return fields
+            kind = next((name for name, header in FALCON_HEADERS.items()
+                         if sorted(fields) == sorted(header)), None)
+            if not kind or kind in result:
+                raise ValueError("Supply one reduced CrowdStrike CSV per view. Check headers and remove extra columns.")
+            result[kind] = []
+            seen = set()
+            for row in rows:
+                if (None in row or row.get("Source") != "CrowdStrike Falcon"
+                        or any(value is None or value != value.strip() or not value.isprintable()
+                               or len(value) > 512 for value in row.values())):
+                    raise ValueError(f"Invalid CrowdStrike {kind} row {rows.line_num}.")
+                activity = row["Last Activity"]
+                if activity not in ("", "?"):
+                    try:
+                        date = datetime.fromisoformat(activity.replace("Z", "+00:00"))
+                        if date.tzinfo is None or date > datetime.now(timezone.utc):
+                            raise ValueError
+                        activity = date.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                    except (ValueError, OverflowError):
+                        raise ValueError(f"Use a past ISO timestamp with timezone or ? on {kind} row {rows.line_num}.") from None
+                if kind == "endpoints":
+                    key = (row["Endpoint"], row["Agent Platform"])
+                    if not ID.fullmatch(key[0]) or not key[1]:
+                        raise ValueError(f"Check endpoint alias and platform on row {rows.line_num}.")
+                    servers = row["MCP Servers"]
+                    values = [*key, "Unknown" if servers in ("", "?") else servers.replace("|", ", ")]
+                else:
+                    key = row["Name"]
+                    counts = [row["Linked Agents"], row["Endpoint Users"]]
+                    if not key or any(not re.fullmatch(r"[0-9]{1,10}", n) for n in counts):
+                        raise ValueError(f"Check server name and counts on row {rows.line_num}.")
+                    values = [key, *map(int, counts)]
+                if key in seen:
+                    raise ValueError(f"Duplicate CrowdStrike {kind} record on row {rows.line_num}.")
+                seen.add(key)
+                result[kind].append([*values, "Unknown" if activity in ("", "?") else activity])
+    return result
 
 
 def registered(config_path):

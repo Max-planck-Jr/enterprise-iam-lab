@@ -14,7 +14,7 @@
 
 ## Phase 6 progress
 
-The [AI review](ai-discovery.md) supports an offline client rehearsal, normalized ISPM observations, Fortinet GenAI logs and an optional read-only Okta registration check. Confirm the installed sources and validate ownership, remediation and recheck in the tenant before claiming live coverage. Cross App Access remains a separate validation step.
+The [AI review](ai-discovery.md) supports an offline client rehearsal, normalized ISPM observations, CrowdStrike Falcon endpoint and MCP records from ISPM and an optional read-only Okta registration check. Confirm the installed sources and validate ownership, remediation and recheck in the tenant before claiming live coverage. Cross App Access remains a separate validation step.
 
 ## Phase 5 progress
 

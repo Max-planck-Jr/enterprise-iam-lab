@@ -56,7 +56,7 @@ summary b{width:85%;margin-bottom:9px}.stats div,details,section{padding:12px}.r
 <div class="row"><h2>Review queue</h2>
 <select aria-label="Filter evidence"><option>All evidence</option><option>Needs attention</option><option>Agents only</option><option>Grants and other signals</option></select></div>
 <div id="items"></div>
-<h2>Fortinet activity</h2><section id="network"></section>
+<h2>CrowdStrike Falcon · ISPM observations</h2><section id="falcon"></section>
 <h2>Okta registrations</h2><section id="registry"></section>
 <h2>Evidence coverage</h2><section id="coverage"></section>
 <footer></footer>
@@ -99,13 +99,13 @@ function detail(item){
 function show(index){
   const page = report.pages[index];
   document.querySelectorAll("button").forEach((el,i)=>el.setAttribute("aria-pressed",i===index));
-  for (const id of [".stats","#network","#coverage","#registry"]) find(id).replaceChildren();
+  for (const id of [".stats","#falcon","#coverage","#registry"]) find(id).replaceChildren();
   const live = page.rows.filter(row=>row.status!=="Missing evidence");
   const totals = [
-    ["Agent records",live.filter(row=>row.agent).length],
+    ["Reviewed agent records",live.filter(row=>row.agent).length],
     ["Confirmed shadow",live.filter(row=>row.status==="Shadow agent").length],
     ["Open findings",page.rows.filter(row=>row.attention).length],
-    ["GenAI log events",page.skipped===null?"—":page.network.reduce((n,row)=>n+row[2],0)]
+    ["Falcon endpoint rows",page.falcon.endpoints?.length ?? "—"]
   ];
   for(const [label,total] of totals){
     const box = add(find(".stats"),"div","");
@@ -121,16 +121,22 @@ function show(index){
     if(!rows.length) add(find("#items"),"p","No matching observations. Check coverage below.");
   };
   filter.onchange();
-  const net = find("#network");
-  if(page.skipped===null) add(net,"p","No network log supplied.");
-  else {
-    add(net,"p","Activity can come from a person or a workload. Trace it at the source. A blocked request does not prove access.");
-    page.network.forEach(([app,action,n])=>{
-      const hint=/^Protocol\.(MCP|A2A)(\.|$)/.test(app)?"Check agent and tool logs":"Check app approval and actor";
-      line(net,[app,action,n+" event(s)",hint]);
-    });
-    add(net,"small",page.skipped+" records outside the supported GenAI format. Counts cover the supplied file only.");
+  const falcon = find("#falcon");
+  add(falcon,"p","Historical observations. A linked tool alone does not establish access, approval or current use.");
+  for(const [key,title,header] of [
+    ["endpoints","Endpoint agents",["Endpoint alias","Agent platform","MCP servers","Last activity"]],
+    ["servers","MCP servers",["Server","Linked agents","Endpoint users","Last activity"]]
+  ]){
+    const records = page.falcon[key];
+    add(falcon,"h3",title);
+    if(!records?.length){
+      add(falcon,"p",records?"No rows in this export.":"No export supplied.");
+      continue;
+    }
+    line(falcon,header);
+    records.forEach(row=>line(falcon,row));
   }
+  add(falcon,"small","These records are separate from the review queue. Counts can overlap. Do not add them together.");
   const reg = find("#registry");
   if(page.registrations===null) add(reg,"p","Registry not checked.");
   else {
@@ -138,7 +144,7 @@ function show(index){
     page.registrations.forEach(row=>line(reg,row));
   }
   const coverage = find("#coverage");
-  add(coverage,"p","Counts are source records, not unique agents. Zero means no evidence supplied for that channel. Visibility depends on connector health, assets and collection dates.");
+  add(coverage,"p","Counts cover the review worksheet only. Zero means no evidence supplied for that channel. Visibility depends on connector health, assets and collection dates.");
   Object.entries(page.coverage).forEach(([name,n])=>line(coverage,[name,n?n+" record(s)":"No evidence"]));
 }
 find("#mode").textContent=report.demo?"Synthetic demo · Offline":"Local review · Point in time";

@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from ai_discovery import DEMO, assess, collect, render, review
-from ai_sources import REGISTRY, fortinet, inventory, list_agents, registered
+from ai_sources import REGISTRY, crowdstrike, inventory, list_agents, registered
 
 ORG = "https://example.okta.com"
 BEFORE = inventory(DEMO / "before.csv")
@@ -24,7 +24,8 @@ class Discovery(unittest.TestCase):
         for page, count in [(first, 4), (second, 1)]:
             self.assertEqual(sum(r["agent"] for r in page["rows"]), 3)
             self.assertEqual(sum(r["attention"] for r in page["rows"]), count)
-            self.assertEqual(sum(x[2] for x in page["network"]), 3)
+            self.assertEqual(len(page["falcon"]["endpoints"]), 1)
+            self.assertEqual(page["falcon"]["servers"][0][1:3], [1, 1])
         self.assertEqual(first["rows"][0]["status"], "Shadow agent")
         self.assertIn("Review consent", [r["status"] for r in second["rows"]])
         self.assertIn(["wlpDemo9", "STAGED", "Needs mapping"], second["registrations"])
@@ -74,24 +75,48 @@ class Discovery(unittest.TestCase):
         self.assertNotIn("REPORT_DATA", html)
         self.assertIn("default-src 'none'", html)
 
-    def test_network_is_activity_only(self):
+    def test_falcon_views_are_not_new_access_decisions(self):
+        files = [DEMO / "crowdstrike-mcp.csv", DEMO / "crowdstrike-endpoints.csv"]
+        page, = collect(Namespace(mode="review", inventory=None, previous=None, okta=None, crowdstrike=files))
+        self.assertEqual(page["rows"], [])
+        self.assertIsNone(page["registrations"])
+        self.assertEqual(page["falcon"]["endpoints"][0],
+                         ["device-07", "Local Research Bot", "Local Files Server", "2026-01-05 09:52 UTC"])
+        self.assertEqual(page["falcon"]["servers"][0], ["Local Files Server", 1, 1, "2026-01-05 09:52 UTC"])
+        self.assertNotIn("servers", crowdstrike(files[1:]))
+        self.assertNotIn("endpoints", crowdstrike(files[:1]))
+        self.assertEqual(crowdstrike([]), {})
+        with self.assertRaises(ValueError):
+            crowdstrike(files + files)
+
+    def test_falcon_reduced_exports(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "logs.csv"
-            path.write_text("appcat,app,action,user\nGenAI,App,pass,private\nGenAI,App,pass,private\n"
-                            "GenAI,App,block,private\nGenAI,App,other,private\nWeb,App,pass,private\n")
-            page, = collect(Namespace(mode="review", inventory=None, previous=None, okta=None, fortinet=path))
-            self.assertEqual(page["rows"], [])
-            self.assertIsNone(page["registrations"])
-            self.assertEqual(page["skipped"], 1)
-            self.assertNotIn("private", str(page))
-            self.assertEqual(page["network"], [["App", "Allowed", 2], ["App", "Blocked", 1], ["App", "Unknown", 1]])
-            path.write_text("name,data\n")
+            path = Path(tmp) / "endpoint.csv"
+            header = "Source,Endpoint,Agent Platform,MCP Servers,Last Activity\n"
+            record = "CrowdStrike Falcon,lab-1,Claude Code,GitHub|Slack,?\n"
+            path.write_text(header + record, encoding="utf-8-sig")
+            self.assertEqual(crowdstrike([path])["endpoints"][0][2:], ["GitHub, Slack", "Unknown"])
+            path.write_text(header)
+            self.assertEqual(crowdstrike([path]), {"endpoints": []})
+            for bad in [record * 2, record.replace("CrowdStrike Falcon", "Other"),
+                        record.replace("?", "4 months ago"), record.replace("?", "2999-01-01T00:00:00Z"),
+                        record.replace("lab-1", "user@example.org"), record.replace("?", "?,extra")]:
+                path.write_text(header + bad)
+                with self.assertRaises(ValueError):
+                    crowdstrike([path])
+            path.write_text(header.replace("Source", "Source,Linked Identity"))
             with self.assertRaises(ValueError):
-                fortinet(path)
-            log = path.with_suffix(".log")
-            log.write_text('msg="appcat=GenAI app=Fake" appcat="Web" action=pass\n'
-                           'appcat="GenAI" app="Protocol.MCP" action="block" prompt="private"\n')
-            self.assertEqual(fortinet(log), ({("Protocol.MCP", "Blocked"): 1}, 1))
+                crowdstrike([path])
+
+    def test_falcon_server_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "servers.csv"
+            data = (DEMO / "crowdstrike-mcp.csv").read_text()
+            path.write_text(data.replace(",1,1,", ",0,0,").replace("09:52:00Z", "11:52:00+02:00"))
+            self.assertEqual(crowdstrike([path])["servers"][0][1:], [0, 0, "2026-01-05 09:52 UTC"])
+            path.write_text(data.replace(",1,1,", ",-1,1,"))
+            with self.assertRaises(ValueError):
+                crowdstrike([path])
 
     def test_registry_auth(self):
         with patch("ai_sources.load_config", return_value={"okta_org": ORG}), \

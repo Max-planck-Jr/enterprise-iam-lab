@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import webbrowser
 
-from ai_sources import AGENTS, CHANNELS, fortinet, inventory, registered, rights
+from ai_sources import AGENTS, CHANNELS, crowdstrike, inventory, registered, rights
 from import_employee import ImportError as LabError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,7 +73,7 @@ def review(records, prior, registry):
     return sorted(rows, key=lambda row: (not row["attention"], row["status"] != "Shadow agent"))
 
 
-def snapshot(title, records, prior, registry, network):
+def snapshot(title, records, prior, registry, falcon):
     linked = {item.okta_id for item in records.values() if item.okta_id}
     counts = {name: sum(item.source == source for item in records.values())
               for source, name in CHANNELS.items()}
@@ -81,25 +81,23 @@ def snapshot(title, records, prior, registry, network):
                 registrations=None if registry is None else [
                     [key, status, "Linked" if key in linked else "Needs mapping"]
                     for key, status in sorted(registry.items())],
-                skipped=None if network is None else network[1],
-                network=[] if network is None else [
-                    [app, action, count] for (app, action), count in sorted(network[0].items())])
+                falcon=falcon)
 
 
 def collect(args):
     if args.mode == "demo":
         first, second = inventory(DEMO / "before.csv"), inventory(DEMO / "after.csv")
-        net = fortinet(DEMO / "fortinet.log")
+        falcon = crowdstrike([DEMO / "crowdstrike-endpoints.csv", DEMO / "crowdstrike-mcp.csv"])
         registry = {"wlpDemo1": "ACTIVE", "wlpDemo9": "STAGED"}
-        return [snapshot("Initial review", first, {}, registry, net),
-                snapshot("After remediation", second, first, registry, net)]
-    if not (args.inventory or args.fortinet or args.okta) or (args.previous and not args.inventory):
-        raise ValueError("Provide --inventory, --fortinet or --okta. A recheck requires --inventory.")
+        return [snapshot("Initial review", first, {}, registry, falcon),
+                snapshot("After remediation", second, first, registry, falcon)]
+    if not (args.inventory or args.crowdstrike or args.okta) or (args.previous and not args.inventory):
+        raise ValueError("Provide --inventory, --crowdstrike or --okta. A recheck requires --inventory.")
     records = inventory(args.inventory) if args.inventory else {}
     previous = inventory(args.previous) if args.previous else {}
-    network = fortinet(args.fortinet) if args.fortinet else None
+    falcon = crowdstrike(args.crowdstrike or [])
     registry = registered(args.okta) if args.okta else None
-    return [snapshot("Evidence review", records, previous, registry, network)]
+    return [snapshot("Evidence review", records, previous, registry, falcon)]
 
 
 def render(pages, demo):
@@ -117,7 +115,8 @@ def main():
     command = modes.add_parser("review", parents=[common])
     command.add_argument("--inventory", type=Path, help="Normalized ISPM / other evidence CSV")
     command.add_argument("--previous", type=Path, help="Earlier inventory CSV for comparison")
-    command.add_argument("--fortinet", type=Path, help="FortiOS key=value log or .csv")
+    command.add_argument("--crowdstrike", type=Path, nargs="+",
+                         help="Reduced ISPM Falcon endpoint and/or MCP CSV files")
     command.add_argument("--okta", type=Path, help="Optional read-only Okta registry client JSON")
     args = parser.parse_args()
     output = ROOT / "secrets" / f"ai-{args.mode}.html"

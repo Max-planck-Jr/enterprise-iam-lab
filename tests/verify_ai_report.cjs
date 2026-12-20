@@ -27,14 +27,19 @@ function filter(index, expected) {
   get("select").onchange();
   assert.equal(get("#items").children.length, expected);
 }
-assert.deepEqual(stats(), [3,1,4,3]);
+assert.deepEqual(stats(), [3,1,4,1]);
+const falconRows = () => get("#falcon").children.filter(node=>node.className==="row");
+assert.equal(falconRows().length, 4);
+assert.equal(falconRows()[1].children[0].textContent, "device-07");
+assert.equal(falconRows()[3].children[0].textContent, "Local Files Server");
 filter(0,5);
 filter(1,4);
 filter(2,3);
 filter(3,2);
 get("nav").children[1].onclick();
-assert.deepEqual(stats(), [3,0,1,3]);
+assert.deepEqual(stats(), [3,0,1,1]);
 filter(1,1);
+assert.equal(falconRows().length, 4);
 get("nav").children[0].onclick();
-assert.deepEqual(stats(), [3,1,4,3]);
+assert.deepEqual(stats(), [3,1,4,1]);
 console.log("Synthetic display, filters and before/after transitions passed.");
