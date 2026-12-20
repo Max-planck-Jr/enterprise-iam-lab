@@ -2,7 +2,9 @@
 
 [Roadmap](roadmap.md) · [Architecture](architecture.md) · [Client walkthrough](client-demo.md#ai-agent-review) · [Review script](../scripts/ai_discovery.py)
 
-**Start here for a presentation.** From the repository root in PowerShell, run this once before the meeting. Python 3.10+ is sufficient. No VM, Docker stack, LLM subscription or tenant credentials are needed.
+**To run your own agents**, start the [interactive NovaBank assistants](ai-agents.md) with `python scripts/ai_agents.py --open`. The assistants can export a compatible review worksheet. The tenant screenshots show Okta-provided demonstration records. They do not establish control over the underlying agents, linked apps or endpoints.
+
+**For a static presentation** use the separate snapshot exercise below. From the repository root in PowerShell, run this once before the meeting. Python 3.10+ is sufficient. No VM, Docker stack, LLM subscription or tenant credentials are needed.
 
 ```powershell
 python scripts/ai_discovery.py demo --open

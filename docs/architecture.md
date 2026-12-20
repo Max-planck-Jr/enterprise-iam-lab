@@ -64,7 +64,7 @@ flowchart TD
     Chrome["Secure Access Monitor"] --> ISPM
     Falcon["CrowdStrike Falcon"] -->|"Endpoint agents and MCP servers"| ISPM
     ISPM -->|"Operator review"| Sheet["Normalized observations"]
-    Others["Other workload evidence"] --> Sheet
+    Assistants["NovaBank local assistants"] -->|"Custom inventory CSV"| Sheet
     Sheet --> Review["Local AI review"]
     ISPM -->|"Reduced Falcon exports"| Review
     Registry["Okta agent registry"] -->|"Optional ID check"| Review
@@ -76,3 +76,5 @@ flowchart TD
 ```
 
 [Phase 6](ai-discovery.md) combines the available sources on the engineer's workstation. Each ISPM path requires its own integration. CrowdStrike Falcon supplies endpoint observations and, with Falcon Insight coverage, Model Context Protocol (MCP) server activity. The operator can supply reduced copies of these two ISPM views to the report. An observed link to a tool does not prove a grant, business approval or current use. Browser grants come from Secure Access Monitor. Agent records link to the optional registry only through a verified ID. Remediation stays with the authorized operator. Live source coverage and delegated access through Cross App Access require tenant validation.
+
+The [local assistant runtime](ai-agents.md#3-explain-the-decision) makes its own tool access decisions for synthetic employees. It supplies explicit custom evidence to the review without sending data to Okta or CrowdStrike. The runtime has no access to the preloaded agents in the Okta demo tenant.

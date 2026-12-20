@@ -25,6 +25,16 @@ Run these commands with Docker running and Python 3 available.
 docker compose start
 ```
 
+## Run the NovaBank assistants
+
+From the repository root with Python 3.10+, launch the [three local agents](docs/ai-agents.md). This standalone exercise needs no additional packages, Docker services or tenant credentials.
+
+```powershell
+python scripts/ai_agents.py --open
+```
+
+Compare Finance results, grant and withdraw HR delegation, then detect and contain an unregistered workload in the browser. The agents use a small local intent classifier and synthetic data. Live Okta registration, XAA and endpoint telemetry are separate integrations.
+
 ## Present AI agent discovery
 
 Run `python scripts/ai_discovery.py demo --open` with Python 3.10+ for an offline browser walkthrough of three synthetic agents. The [Phase 6 guide](docs/ai-discovery.md) explains how to check live ISPM coverage, review CrowdStrike Falcon endpoint and MCP evidence and verify access changes.

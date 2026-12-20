@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="lab-token" content="LAB_TOKEN">
+  <title>NovaBank | Agent access lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><path fill="#79e3cb" d="M1 28V4h7l16 15V4h7v24h-7L8 13v15z"/></svg>NovaBank <span>Identity lab</span></div>
+  <div class="badge">Local session · Synthetic data</div>
+</div></header>
+<main class="wrap">
+  <div class="bar intro">
+    <div><h1>Agent access</h1><p>Choose an assistant, run a request and inspect the decision.</p></div>
+    <label>Acting employee<select id="person"></select></label>
+  </div>
+  <nav aria-label="Select assistant" id="agents"></nav>
+  <div class="columns">
+    <section>
+      <h2 id="name">Connecting…</h2>
+      <p id="description"></p>
+      <form id="request">
+        <label for="goal">Ask a question</label>
+        <div class="ask"><input id="goal" maxlength="250" required autocomplete="off" placeholder="Use synthetic data only"><button class="primary" id="run">Run request</button></div>
+      </form>
+      <div class="suggestions" id="suggestions"></div>
+      <div id="outcome" role="status" aria-live="polite"></div>
+    </section>
+    <aside>
+      <div class="bar"><h2>Access review</h2><span class="tag" id="status"></span></div>
+      <dl id="policy"></dl>
+      <div id="controls"></div>
+      <p id="hint"></p>
+    </aside>
+  </div>
+  <section class="log">
+    <div class="bar">
+      <div><h2>Decision history</h2><p id="counts"></p></div>
+      <div class="links"><a href="/report" target="_blank" rel="noopener">Open review ↗</a><a href="/inventory.csv" download>Export CSV ↓</a></div>
+    </div>
+    <div id="events"></div>
+  </section>
+  <footer class="bar"><span>Local policy only · No live Okta, HR or CrowdStrike connection</span><button id="reset">Reset session</button></footer>
+</main>
+</body></html>

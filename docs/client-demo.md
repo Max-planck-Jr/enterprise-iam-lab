@@ -62,6 +62,16 @@ Prepare the [PAM rehearsal](privileged-access.md) in advance. On a smaller works
 
 ## AI agent review
 
+### Interactive demonstration
+
+Launch the [three NovaBank assistants](ai-agents.md) before presenting. Stay in the browser. The employees, data, agent registry and reviewer decisions are local to the exercise.
+
+1. As Alex, compare quarterly revenue with the Finance Assistant. Switch to Robin and repeat. Ask the audience why the same assistant gave a different answer.
+2. As Alex, request a leave balance from the HR Assistant. Delegate access, repeat, revoke it and show the denial. Explain that this is a local example of a limited grant.
+3. Run the Shadow Assistant. Open the review to see the previously unknown workload. Confirm the denial, disable the workload and retry. The control now blocks launch. Distinguish the local evidence from the separate Okta sample tenant.
+
+### Static alternative
+
 Prepare the [synthetic report](ai-discovery.md) before the meeting. Open the **Initial review** tab and keep the synthetic banner visible.
 
 1. Select **Agents only**. Expand **Finance Briefing** to show who approved read access. Open **Payment Assistant** to show the extra payment permission.
