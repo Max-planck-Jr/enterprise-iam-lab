@@ -60,6 +60,16 @@ Prepare the [PAM rehearsal](privileged-access.md) in advance. On a smaller works
 3. Show the session ID, operator and playback in the audit view. Disable the rule and confirm that a fresh connection is unavailable.
 4. Open the separately generated [credential report](privileged-access.md#4-test-credential-scope-and-monitoring). Show the two permitted versions and the blocked write. Explain that this is a separate policy test using synthetic data. Only discuss Wazuh matches if the report was generated with the optional rule test. The results cover these credential events only.
 
+## AI agent review
+
+Prepare the [synthetic report](ai-discovery.md) before the meeting. Open the **Initial review** tab and keep the synthetic banner visible.
+
+1. Select **Agents only**. Expand **Finance Briefing** to show who approved read access. Open **Payment Assistant** to show the extra payment permission.
+2. Open **Local Research Bot**. Explain that the security review found a running agent that was explicitly denied. Scroll to the Fortinet events. A connection to an AI service still requires investigation to identify the actor.
+3. Choose **After remediation**. Show that payment write access is gone and the local bot has been disabled. Filter **Needs attention**. The browser consent still needs a decision. Point to **Evidence coverage** to explain why an unmonitored source remains a gap.
+
+Use this closing question with clients. “Who would own the investigation if an AI tool could read Finance mail today?”
+
 ## Engineer rehearsal
 
 1. Start the [local stack](local-installation.md), check [the Okta provisioning configuration](okta-provisioning.md), and start the [employee portal](employee-portal.md). Verify direct sign-in and the dashboard tile from the workstation hosting the lab.

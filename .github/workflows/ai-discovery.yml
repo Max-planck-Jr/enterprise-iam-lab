@@ -1,0 +1,30 @@
+name: AI discovery and access review
+on:
+  push:
+    paths:
+      - infrastructure/ispm/**
+      - scripts/ai_*.py
+      - scripts/okta_token.py
+      - scripts/import_employee.py
+      - tests/verify_ai_*
+      - .github/workflows/ai-discovery.yml
+  pull_request:
+    paths:
+      - infrastructure/ispm/**
+      - scripts/ai_*.py
+      - scripts/okta_token.py
+      - scripts/import_employee.py
+      - tests/verify_ai_*
+      - .github/workflows/ai-discovery.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: python3 tests/verify_ai_discovery.py
+      - run: python3 scripts/ai_discovery.py demo
+      - run: node tests/verify_ai_report.cjs

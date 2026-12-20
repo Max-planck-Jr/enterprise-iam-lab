@@ -1,0 +1,4 @@
+type="utm" subtype="app-ctrl" appcat="GenAI" app="OpenAI.ChatGPT_Post" action="pass"
+type="utm" subtype="app-ctrl" appcat="GenAI" app="Protocol.MCP.Tools" action="block"
+type="utm" subtype="app-ctrl" appcat="GenAI" app="Protocol.A2A.Message" action="pass"
+type="utm" subtype="app-ctrl" appcat="Business" app="Other" action="pass"

@@ -9,8 +9,12 @@
 | 3. First governed lifecycle | [midPoint joiner policy](joiner-policy.md), [scheduled HR sync](hr-sync.md), [Okta account staging and group assignment](okta-provisioning.md), [employee portal](employee-portal.md), and [leaver revocation](leaver.md) | An eligible joiner gets the portal. Finance Reporting is denied before approval and available after it. A leaver loses managed access with evidence of the target outcome. |
 | 4. Directory and app expansion | [Active Directory and IIS](ad-finance.md), downstream SSO and provisioning, [Finance mover](mover.md), [Finance access certification](finance-access-review.md), [Okta reconciliation](okta-reconciliation.md), and [Finance segregation of duties](finance-sod.md) | An approved mover receives the new role after conflicting access is removed. Reconciliation detects drift. A completed certification records an owner decision and verifies resulting removals. |
 | 5. Privileged access and monitoring | [JumpServer, OpenBao, Wazuh and recovery exercises](privileged-access.md) | A controlled session produces audit evidence. A scoped credential action is traceable. An interrupted provisioning run recovers without duplicate or unintended grants. |
-| 6. Non-human identities | ISPM discovery and remediation with AI-agent delegation where supported | A supported identity is discovered, assigned an owner, assessed, remediated, and reassessed. A delegated agent demo requires tenant validation of XAA and the relevant discovery sources. |
+| 6. Non-human identities | [AI agent discovery, shadow AI and access review](ai-discovery.md) with optional delegation where supported | A supported identity is discovered, assigned an owner, assessed, remediated, and reassessed. A delegated agent demo requires tenant validation of XAA and the relevant discovery sources. |
 | 7. Microsoft Entra ID | Connect the Entra ID demo tenant and reconcile governed access | Verify target identity correlation and the planned access lifecycle outcomes in Entra ID. |
+
+## Phase 6 progress
+
+The [AI review](ai-discovery.md) supports an offline client rehearsal, normalized ISPM observations, Fortinet GenAI logs and an optional read-only Okta registration check. Confirm the installed sources and validate ownership, remediation and recheck in the tenant before claiming live coverage. Cross App Access remains a separate validation step.
 
 ## Phase 5 progress
 

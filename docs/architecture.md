@@ -60,12 +60,19 @@ The [PAM lab](privileged-access.md) runs only when requested. Its Docker Desktop
 
 ```mermaid
 flowchart TD
-    Sources["Supported identity sources"] -->|"Discover identities and posture"| ISPM["Okta ISPM"]
-    ISPM -->|"Surface findings for review"| Review{"Owner decision"}
-    Review -->|"Excess access confirmed"| Remediate["Revoke access or rotate credentials"]
-    Review -->|"Access justified"| Evidence["Record decision and evidence"]
-    Remediate --> Evidence
-    Remediate -->|"Reassess posture"| ISPM
+    Builder["Managed builders"] --> ISPM["Okta ISPM"]
+    Chrome["Secure Access Monitor"] --> ISPM
+    Falcon["CrowdStrike Falcon"] --> ISPM
+    ISPM -->|"Operator review"| Sheet["Normalized observations"]
+    Others["Other workload evidence"] --> Sheet
+    Sheet --> Review["Local AI review"]
+    Forti["Fortinet GenAI logs"] -->|"Event counts"| Review
+    Registry["Okta agent registry"] -->|"Optional ID check"| Review
+    Review --> Decision{"Agent confirmed?"}
+    Decision -->|No| Investigate["Trace activity to its source"]
+    Decision -->|Yes| Access["Check owner and approved rights"]
+    Access --> Change["Apply authorized changes at source"]
+    Change -->|"Verify with fresh evidence"| Sheet
 ```
 
-The proposed review connects ownership and access decisions to midPoint where the identity is governed there, credential remediation to OpenBao where applicable, and audit evidence to Wazuh. ISPM availability is confirmed for the lab tenant. Supported discovery sources and delegated AI-agent access via XAA require tenant validation. Any handoff shown here may begin as a documented operator step.
+[Phase 6](ai-discovery.md) combines the available sources on the engineer's workstation. Each ISPM path requires its own integration. A browser grant identifies consent, a Model Context Protocol server exposes tools, and a Fortinet event records activity. None alone identifies an autonomous workload. Agent records link to the optional registry only through a verified ID. Remediation stays with the authorized operator. Live source coverage and delegated access through Cross App Access require tenant validation.

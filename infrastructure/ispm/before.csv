@@ -1,0 +1,6 @@
+source,instance,record_id,label,observed_at,state,owner,decision,access,allowed,evidence,okta_id
+builder,salesforce-lab,a1,Finance Briefing,2026-01-05T10:00:00Z,active,Finance Operations,approved,reports.read,reports.read,FIN-11,wlpDemo1
+builder,salesforce-lab,a2,Payment Assistant,2026-01-05T10:00:00Z,active,Payments Team,approved,invoices.read|payments.write,invoices.read,PAY-42,
+endpoint,device-07,a3,Local Research Bot,2026-01-05T10:00:00Z,active,,denied,files.read,-,SOC-08,
+oauth,chrome-lab,g4,Notes Assistant,2026-01-05T12:00:00Z,active,,pending,mail.read|offline_access,?,GRANT-43,
+mcp,device-07,m5,Local Files Server,2026-01-05T12:00:00Z,active,,pending,files.read,?,MCP-08,

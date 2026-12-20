@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>NovaBank | AI discovery review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f7;color:#132c42;font:16px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1120px;margin:auto;padding:28px 30px}
+header{background:#102e46;color:white;border-top:5px solid #35cdb4}
+header p{color:#c1d9e8;margin:6px 0}
+h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.04em;margin:16px 0 0}
+h2{font-size:21px;margin:26px 0 12px}
+.brand,.pill,small{font-size:13px;font-weight:650}
+.brand{color:#6be4cf;letter-spacing:.13em}
+.row,nav{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+nav{justify-content:start;margin-top:20px}
+button,.pill,select{background:#e5edf3;color:#193e59;border-radius:6px;padding:7px 12px;border:0}
+button,select{cursor:pointer;font:inherit;font-weight:600;font-size:15px}
+button{color:white;background:#2c4c65}
+button[aria-pressed=true]{background:#69e4cd;color:#102e46}
+button:hover{outline:2px solid white}
+.grid,.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stats div,details,section{background:white;border:1px solid #dae3e9;border-radius:10px;padding:16px 20px}
+.stats strong{display:block;font-size:34px;line-height:1.2}
+.stats div:nth-child(2){border-bottom:4px solid #c2654f}
+.stats div:nth-child(3){border-bottom:4px solid #e8ab45}
+small,footer,section p{color:#506677}
+details{margin:8px 0;overflow-wrap:anywhere}
+summary{cursor:pointer}
+summary b{display:inline-block;width:38%;vertical-align:middle}
+summary small{display:block;font-weight:500}
+.pill{display:inline-block}
+.warn{color:#854605;background:#fff0d6}
+.risk{color:#9e3326;background:#ffe5e1}
+.good{color:#10604e;background:#d9f6ec}
+.grid{margin:12px 0;font-size:15px}
+.grid small{display:block}
+.advice{border-left:3px solid #299782;background:#f2f8f7;padding:12px;margin-bottom:0}
+section p{margin:6px 0}
+section .row{padding:9px 0;border-bottom:1px solid #e4ecf1;overflow-wrap:anywhere}
+section .row>*{flex:1;min-width:0}
+footer{padding:22px 0;font-size:14px}
+@media(max-width:740px){main,header>div{padding:18px 14px}.stats,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+summary b{width:85%;margin-bottom:9px}.stats div,details,section{padding:12px}.row{gap:6px}section .row>*{flex-basis:46%}.stats div{font-size:14px}}
+</style>
+<header><div>
+<div class="row"><span class="brand">NOVABANK &nbsp; / &nbsp; IDENTITY SECURITY</span><span class="pill" id="mode"></span></div>
+<h1>AI agent discovery</h1>
+<p>Which agents can reach company data, and who approved their access?</p>
+<nav aria-label="Review stage"></nav>
+</div></header>
+<main>
+<div class="stats"></div>
+<div class="row"><h2>Review queue</h2>
+<select aria-label="Filter evidence"><option>All evidence</option><option>Needs attention</option><option>Agents only</option><option>Grants and other signals</option></select></div>
+<div id="items"></div>
+<h2>Fortinet activity</h2><section id="network"></section>
+<h2>Okta registrations</h2><section id="registry"></section>
+<h2>Evidence coverage</h2><section id="coverage"></section>
+<footer></footer>
+</main>
+<script>
+"use strict";
+const report = REPORT_DATA;
+const find = selector => document.querySelector(selector);
+function add(parent, tag, text, cls=""){
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function line(parent, cells){
+  const row = add(parent,"div","","row");
+  cells.forEach(value=>add(row,"span",value));
+}
+function detail(item){
+  const card = add(find("#items"),"details","");
+  const head = add(card,"summary","");
+  const label = add(head,"b",item.label);
+  add(label,"small",item.channel+" · "+item.key);
+  const tone = item.status==="Shadow agent"?"risk":item.attention?"warn":"good";
+  add(head,"span",item.status,"pill "+tone);
+  if(item.previous && item.previous!==item.status) add(head,"small","Previously "+item.previous.toLowerCase());
+  const grid = add(card,"div","","grid");
+  for(const [name,value] of Object.entries({
+      "Accountable team":item.owner,"Decision":item.decision,"Source state":item.state,
+      "Okta registration":item.agent?item.registration:"Not applicable",
+      "Observed access":item.access,"Approved access":item.allowed,
+      "Evidence":item.evidence,"Observed (UTC)":item.observed.slice(0,16).replace("T"," ")})){
+    const cell = add(grid,"div","");
+    add(cell,"small",name);
+    add(cell,"span",value==="?"?"Unknown":value==="-"?"None":value.replaceAll("|",", "));
+  }
+  add(card,"p",item.action,"advice");
+}
+function show(index){
+  const page = report.pages[index];
+  document.querySelectorAll("button").forEach((el,i)=>el.setAttribute("aria-pressed",i===index));
+  for (const id of [".stats","#network","#coverage","#registry"]) find(id).replaceChildren();
+  const live = page.rows.filter(row=>row.status!=="Missing evidence");
+  const totals = [
+    ["Agent records",live.filter(row=>row.agent).length],
+    ["Confirmed shadow",live.filter(row=>row.status==="Shadow agent").length],
+    ["Open findings",page.rows.filter(row=>row.attention).length],
+    ["GenAI log events",page.skipped===null?"—":page.network.reduce((n,row)=>n+row[2],0)]
+  ];
+  for(const [label,total] of totals){
+    const box = add(find(".stats"),"div","");
+    add(box,"strong",total);
+    add(box,"span",label);
+  }
+  const filter = find("select");
+  filter.selectedIndex = 0;
+  filter.onchange = ()=>{
+    find("#items").replaceChildren();
+    const rows = page.rows.filter(row=>[true,row.attention,row.agent,!row.agent][filter.selectedIndex]);
+    rows.forEach(detail);
+    if(!rows.length) add(find("#items"),"p","No matching observations. Check coverage below.");
+  };
+  filter.onchange();
+  const net = find("#network");
+  if(page.skipped===null) add(net,"p","No network log supplied.");
+  else {
+    add(net,"p","Activity can come from a person or a workload. Trace it at the source. A blocked request does not prove access.");
+    page.network.forEach(([app,action,n])=>{
+      const hint=/^Protocol\.(MCP|A2A)(\.|$)/.test(app)?"Check agent and tool logs":"Check app approval and actor";
+      line(net,[app,action,n+" event(s)",hint]);
+    });
+    add(net,"small",page.skipped+" records outside the supported GenAI format. Counts cover the supplied file only.");
+  }
+  const reg = find("#registry");
+  if(page.registrations===null) add(reg,"p","Registry not checked.");
+  else {
+    add(reg,"p",page.registrations.length+" registered IDs. An ID match alone does not establish approval.");
+    page.registrations.forEach(row=>line(reg,row));
+  }
+  const coverage = find("#coverage");
+  add(coverage,"p","Counts are source records, not unique agents. Zero means no evidence supplied for that channel. Visibility depends on connector health, assets and collection dates.");
+  Object.entries(page.coverage).forEach(([name,n])=>line(coverage,[name,n?n+" record(s)":"No evidence"]));
+}
+find("#mode").textContent=report.demo?"Synthetic demo · Offline":"Local review · Point in time";
+find("footer").textContent="Generated "+report.generated.slice(0,16).replace("T"," ")+" UTC · Review only. Changes require separate action in the source system.";
+report.pages.forEach((page,i)=>{
+  const button = add(find("nav"),"button",page.title);
+  button.onclick = ()=>show(i);
+});
+show(0);
+</script>
+</html>
