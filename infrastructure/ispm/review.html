@@ -58,6 +58,7 @@ summary b{width:85%;margin-bottom:9px}.stats div,details,section{padding:12px}.r
 <div id="items"></div>
 <h2>CrowdStrike Falcon · ISPM observations</h2><section id="falcon"></section>
 <h2>Okta registrations</h2><section id="registry"></section>
+<section id="hooks" hidden></section>
 <h2>Evidence coverage</h2><section id="coverage"></section>
 <footer></footer>
 </main>
@@ -142,6 +143,14 @@ function show(index){
   else {
     add(reg,"p",page.registrations.length+" registered IDs. An ID match alone does not establish approval.");
     page.registrations.forEach(row=>line(reg,row));
+  }
+  const hooks = find("#hooks");
+  hooks.hidden = !page.ispm;
+  hooks.replaceChildren();
+  if(page.ispm){
+    add(hooks,"h2","Okta ISPM · New issues");
+    add(hooks,"p",page.ispm.received?"Authenticated delivery received. Test or unrelated events may be filtered.":"No authenticated delivery yet.");
+    page.ispm.issues.forEach(entry=>line(hooks,[entry.received,entry.kind,entry.severity,entry.agent || "Unlinked"]));
   }
   const coverage = find("#coverage");
   add(coverage,"p","Counts cover the review worksheet only. Zero means no evidence supplied for that channel. Visibility depends on connector health, assets and collection dates.");

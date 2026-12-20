@@ -18,7 +18,7 @@ function add(parent, tag, text, cls=""){
   return child;
 }
 function tone(result){
-  if(["Denied", "Shadow agent"].includes(result)) return "red";
+  if(["Denied", "Shadow agent", "Registry blocked"].includes(result)) return "red";
   if(["Potential shadow", "Clarify"].includes(result)) return "amber";
   if(["Allowed", "Within policy", "Contained"].includes(result)) return "green";
   return "";
@@ -59,6 +59,22 @@ function draw(response=null){
   el("policy").replaceChildren();
   const controls = agent.controls[person];
   const fields = {"Owner":agent.owner, "Approved scope":agent.allowed, "Agent access":agent.access};
+  if(agent.registry) fields["Okta · last check"] = agent.registry;
+  if(state.okta || state.ispm){
+    el("boundary").textContent = (state.okta ? "Okta registration required for Finance and HR" : "Local agent decisions")
+      + (state.ispm ? " · ISPM receiver enabled" : "") + " · Employees and delegation simulated";
+  }
+  if(state.ispm){
+    el("ispm").hidden = false;
+    el("delivery").textContent = state.ispm.received
+      ? "Authenticated delivery received. Test and unrelated events may be filtered. No automatic changes."
+      : "Receiver ready. No authenticated delivery yet.";
+    el("issues").replaceChildren();
+    for(const entry of state.ispm.issues){
+      const label = entry.agent ? state.agents[entry.agent].name : "Unlinked";
+      add(el("issues"),"p",[entry.received,entry.kind,entry.severity,label].join(" · "));
+    }
+  }
   if(selected==="hr") fields["Your delegation"] = controls.revoke ? "Active" : "Inactive";
   for(const [name,value] of Object.entries(fields)){
     const row = add(el("policy"), "div", "");
@@ -114,6 +130,7 @@ async function init(){
     if(!reply.ok) throw Error();
     state = await reply.json();
     for(const [key,label] of Object.entries(state.people)) add(el("person"),"option",label).value=key;
+    el("refresh").onclick = ()=>location.reload();
     el("person").onchange = ()=>draw();
     el("request").onsubmit = event=>{event.preventDefault(); send("ask");};
     el("reset").onclick = ()=>{if(confirm("Clear all local decisions and start over?")) send("reset");};

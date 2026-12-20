@@ -14,7 +14,7 @@
 
 ## Phase 6 progress
 
-The [local runtime](ai-agents.md) executes Finance, HR and Shadow assistants. It demonstrates role checks, scoped local delegation, revocation and shadow containment. A presenter can export the inventory for comparison in the Phase 6 report. Live tenant acceptance remains open.
+The [local runtime](ai-agents.md) executes Finance, HR and Shadow assistants. It demonstrates role checks, scoped local delegation, revocation and shadow containment. A presenter can export the inventory for comparison in the Phase 6 report. [Okta and ISPM integration](okta-ispm.md) supports staging approved registrations, verifying current status before tool reads and receiving redacted issue summaries. Live tenant acceptance requires separate evidence of a verified agent ID and an actual ISPM delivery.
 
 The [AI review](ai-discovery.md) supports an offline client rehearsal, normalized ISPM observations, CrowdStrike Falcon endpoint and MCP records from ISPM and an optional read-only Okta registration check. Confirm the installed sources and validate ownership, remediation and recheck in the tenant before claiming live coverage. Cross App Access remains a separate validation step.
 

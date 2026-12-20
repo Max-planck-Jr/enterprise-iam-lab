@@ -40,7 +40,7 @@ HTTP = build_opener(ProxyHandler({}), DoNotRedirect())
 
 
 def call(method, url, *, authorization=None, payload=None, form=None, expected=(200,),
-         oauth_errors=False, request_headers=None, response_headers=None, decode_json=True):
+         oauth_errors=False, request_headers=None, response_headers=None, decode_json=True, decode_created=False):
     headers = {"Accept": "application/json", **(request_headers or {})}
     if authorization:
         headers["Authorization"] = authorization
@@ -65,7 +65,7 @@ def call(method, url, *, authorization=None, payload=None, form=None, expected=(
                         response_headers[name] = value
                 if links:
                     response_headers["Link"] = ", ".join(links)
-            if response.status == 200 and decode_json:
+            if decode_json and (response.status == 200 or (response.status == 201 and decode_created)):
                 return json.load(response)
     except HTTPError as error:
         with error:

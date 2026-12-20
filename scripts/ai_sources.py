@@ -146,7 +146,7 @@ def registered(config_path):
     return list_agents(config["okta_org"], auth, proof.call if proof else call)
 
 
-def list_agents(origin, auth, request):
+def list_agents(origin, auth, request, *, name_conflicts=None):
     endpoint = origin + REGISTRY
     url = endpoint + "?limit=200"
     seen = set()
@@ -166,7 +166,12 @@ def list_agents(origin, auth, request):
             key = agent.get("id") if isinstance(agent, dict) else None
             if not isinstance(key, str) or not ID.fullmatch(key) or key in result:
                 raise ValueError("Missing or repeated Okta registration ID.")
-            # Keep only the ID and lifecycle status. Never match on a display name.
+            # Names can block a duplicate creation, never establish an identity binding.
+            if name_conflicts is not None:
+                profile = agent.get("profile")
+                if not isinstance(profile, dict) or not isinstance(profile.get("name"), str):
+                    raise ValueError("Missing profile name during duplicate check.")
+                name_conflicts.add(profile["name"].strip().casefold())
             status = agent.get("status")
             if not isinstance(status, str) or not re.fullmatch(r"[A-Z_]{1,48}", status):
                 raise ValueError("Unexpected Okta registration status.")

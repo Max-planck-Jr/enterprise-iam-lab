@@ -120,7 +120,9 @@ CATALOG = {"finance": ("Finance Operations", REPORT), "hr": ("HR Operations", SE
 
 
 class Lab:
-    def __init__(self):
+    def __init__(self, registry=None, inbox=None):
+        self.registry = registry
+        self.inbox = inbox
         self.observed = set(CATALOG)
         self.finance_enabled = True
         self.delegations = set()
@@ -133,6 +135,10 @@ class Lab:
             return {"pending": "Unregistered workload detected. No tool access granted.",
                     "denied": "Security denied this workload. No tool access granted.",
                     "disabled": "The workload is disabled. Execution blocked."}[self.shadow]
+        if self.registry:
+            status = self.registry.verify(agent)
+            if status != "ACTIVE":
+                return f"Okta registry check returned {status}. No tool access granted."
         if scope != CATALOG[agent][1]:
             return "This tool is outside the agent’s approved permissions."
         if agent == "finance":
@@ -157,8 +163,13 @@ class Lab:
             access = "-"
         elif key == "hr" and not self.delegations:
             access = "-"
+        linked_id = ""
+        if self.registry and key in CATALOG:
+            linked_id = self.registry.ids.get(key, "")
+            if self.registry.status[key] != "ACTIVE":
+                access = "-"
         return Observation("custom", "novabank-local", key, AGENTS[key].name, now, state,
-                           owner, decision, access, allowed, evidence, "")
+                           owner, decision, access, allowed, evidence, linked_id)
 
     def controls(self, agent, person):
         if agent == "finance":
@@ -205,19 +216,33 @@ class Lab:
         agents = {}
         for key, agent in AGENTS.items():
             item = self.observation(key, datetime.now(timezone.utc), "preview")
-            agents[key] = dict(name=agent.name, prompts=agent.prompts,
-                               status=assess(item)[0] if key in self.observed else "Unobserved",
+            status = assess(item)[0] if key in self.observed else "Unobserved"
+            if self.registry and key in CATALOG and self.registry.status[key] != "ACTIVE":
+                status = "Registry blocked"
+            agents[key] = dict(name=agent.name, prompts=agent.prompts, status=status,
+                               registry=self.registry.status.get(key) if self.registry else None,
                                owner=item.owner or "Unassigned", allowed=item.allowed, access=item.access,
                                controls={person: self.controls(key, person) for person in PEOPLE})
-        return dict(agents=agents, people={k: f"{v[0]} · {v[1]}" for k, v in PEOPLE.items()},
+        return dict(agents=agents, okta=bool(self.registry), ispm=self.inbox.state() if self.inbox else None,
+                    people={k: f"{v[0]} · {v[1]}" for k, v in PEOPLE.items()},
                     events=list(self.events), observed=len(self.observed))
 
     def export(self, html=False):
         now, ref = datetime.now(timezone.utc), uuid4().hex[:12]
         items = [self.observation(key, now, f"LAB-{ref}-{key}") for key in sorted(self.observed)]
         if html:
-            page = snapshot("Local runtime", {i.key: i for i in items}, {}, None, {})
-            return render([page], True)
+            statuses = None
+            if self.registry:
+                statuses = {value: self.registry.status[key] for key, value in self.registry.ids.items()}
+            page = snapshot("Synthetic employees · Last Okta checks" if self.registry else "Local runtime",
+                            {i.key: i for i in items}, {}, statuses, {})
+            if self.registry:
+                for row in page["rows"]:
+                    if row["decision"] == "approved" and row["registration"] != "ACTIVE":
+                        row.update(status="Registry blocked", attention=True,
+                                   action="Verify the linked ID and current lifecycle state in Okta.")
+            page["ispm"] = self.inbox.state() if self.inbox else None
+            return render([page], not (self.registry or self.inbox))
         out = StringIO(newline="")
         writer = csv.writer(out)
         writer.writerow(FIELDS)

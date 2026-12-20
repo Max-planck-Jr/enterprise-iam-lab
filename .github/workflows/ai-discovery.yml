@@ -29,6 +29,7 @@ jobs:
       - run: python3 scripts/ai_discovery.py demo
       - run: node tests/verify_ai_report.cjs
       - run: python3 tests/verify_ai_agents.py
+      - run: python3 tests/verify_ai_integration.py
       - name: Run local agent walkthrough in the runner's Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/ai-browser" --ignore-scripts --no-fund --no-audit playwright-core@1.56.1

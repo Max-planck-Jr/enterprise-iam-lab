@@ -5,20 +5,23 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 from secrets import token_urlsafe
-from threading import Lock
+from threading import Lock, Thread
 import webbrowser
 
 from ai_runtime import Lab
+from ai_okta import Registry, config, bindings, PRIVATE
+from ai_ispm import Inbox, Receiver, secret
+from import_employee import ImportError as LabError
 
 UI = Path(__file__).resolve().parents[1] / "infrastructure/ispm/agents"
 
 
 class Server(ThreadingHTTPServer):
-    def __init__(self, port=0):
+    def __init__(self, port=0, registry=None, inbox=None):
         super().__init__(("127.0.0.1", port), Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
         self.token = token_urlsafe(32)
-        self.lab = Lab()
+        self.lab = Lab(registry, inbox)
         self.lock = Lock()
 
 
@@ -91,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             with self.server.lock:
                 if request == {"action": "reset"}:
-                    self.server.lab = Lab()
+                    self.server.lab = Lab(self.server.lab.registry, self.server.lab.inbox)
                     response = None
                 elif set(request) == {"agent", "person", "action", "goal"}:
                     response = self.server.lab.act(**request)
@@ -107,10 +110,33 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=0, help="Local port, automatically selected by default")
     parser.add_argument("--open", action="store_true", help="Open the browser automatically")
+    parser.add_argument("--okta", action="store_true", help="Require a live ACTIVE registration for Finance and HR")
+    parser.add_argument("--ispm", action="store_true", help="Listen for ISPM issue events on separate loopback port 8791")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port from 0 to 65535.")
-    with Server(args.port) as server:
+    if args.ispm and args.port == 8791:
+        parser.error("Port 8791 is reserved for ISPM when enabled.")
+    registry = inbox = receiver = None
+    try:
+        if args.okta:
+            registry = Registry()
+            if not registry.ids:
+                parser.error("No verified registration. Run python scripts/ai_okta.py check and link an approved ID.")
+            for key in registry.ids:
+                print("OKTA_REGISTRY", key, registry.verify(key))
+        if args.ispm:
+            origin = config()["okta_org"]
+            inbox = Inbox(origin, bindings(PRIVATE, origin))
+            receiver = Receiver(8791, inbox, secret())
+    except LabError as error:
+        parser.error(str(error))
+    except (ValueError, OSError):
+        parser.error("Check private settings, key permissions and available ports.")
+    with Server(args.port, registry, inbox) as server:
+        if receiver:
+            Thread(target=receiver.serve_forever, daemon=True).start()
+            print("ISPM listener ready at 127.0.0.1:8791/hooks/ispm. Waiting for delivery.")
         print(f"NovaBank agents · {server.origin} · Press Ctrl+C to stop", flush=True)
         if args.open:
             webbrowser.open(server.origin)
@@ -118,6 +144,10 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            if receiver:
+                receiver.shutdown()
+                receiver.server_close()
 
 
 if __name__ == "__main__":

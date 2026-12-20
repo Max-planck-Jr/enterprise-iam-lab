@@ -70,6 +70,10 @@ Launch the [three NovaBank assistants](ai-agents.md) before presenting. Stay in 
 2. As Alex, request a leave balance from the HR Assistant. Delegate access, repeat, revoke it and show the denial. Explain that this is a local example of a limited grant.
 3. Run the Shadow Assistant. Open the review to see the previously unknown workload. Confirm the denial, disable the workload and retry. The control now blocks launch. Distinguish the local evidence from the separate Okta sample tenant.
 
+### Optional tenant check
+
+Use [connected mode](okta-ispm.md) after rehearsal. Show **Okta · last check** after an agent request. Show ISPM deliveries only when configured and verified. Distinguish the live registration check from the synthetic employee and synthetic data. A local shadow finding does not prove endpoint discovery. Leave all tenant configuration and secret material off screen.
+
 ### Static alternative
 
 Prepare the [synthetic report](ai-discovery.md) before the meeting. Open the **Initial review** tab and keep the synthetic banner visible.

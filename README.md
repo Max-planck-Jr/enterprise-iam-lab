@@ -33,7 +33,7 @@ From the repository root with Python 3.10+, launch the [three local agents](docs
 python scripts/ai_agents.py --open
 ```
 
-Compare Finance results, grant and withdraw HR delegation, then detect and contain an unregistered workload in the browser. The agents use a small local intent classifier and synthetic data. Live Okta registration, XAA and endpoint telemetry are separate integrations.
+Compare Finance results, grant and withdraw HR delegation, then detect and contain an unregistered workload in the browser. The agents use a small local intent classifier and synthetic data. Use the [Okta and ISPM connection guide](docs/okta-ispm.md) to enable live registration checks and receive new ISPM issues separately. Start with `python scripts/ai_okta.py check` on your configured workstation. XAA and supported endpoint discovery remain separate from this exercise.
 
 ## Present AI agent discovery
 

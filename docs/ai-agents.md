@@ -4,6 +4,8 @@
 
 The **Finance Assistant**, **HR Assistant** and **Shadow Assistant** run on your workstation in one Python process. They answer short English questions about imaginary employees and financial results. You can withdraw access, repeat the same question and see what changed.
 
+**Use your existing tenant.** The [Okta and ISPM connection guide](okta-ispm.md) adds an optional registration check and new issue notifications. The instructions below describe the standalone mode.
+
 ## 1. Start the lab
 
 From the repository root in PowerShell, with Python 3.10 or later installed, run the following command.
@@ -91,7 +93,7 @@ Expect **Shadow agent → Contained**. Check **Decision history** in the live wi
 ## 5. Boundaries for a tenant pilot
 
 - Use the existing [CrowdStrike and ISPM checklist](ai-discovery.md#3-check-crowdstrike-falcon-evidence) to verify collection before making claims about detection. These custom scripts are not guaranteed to match a supported endpoint signature. Keep the CSV source as `custom`. Never relabel local evidence as native telemetry.
-- A [registered Okta agent](https://help.okta.com/oie/en-us/content/topics/ai-agents/ai-agent-add-manually.htm) requires a separately authorized tenant configuration. This demo makes no registry changes and leaves `okta_id` blank.
+- A [registered Okta agent](https://help.okta.com/oie/en-us/content/topics/ai-agents/ai-agent-add-manually.htm) requires a separately authorized tenant configuration. Standalone mode leaves `okta_id` blank. The connected mode uses a verified ID. Only the separate registration command with `--apply` can create an Okta record.
 - Local HR delegation is an in-memory permission check. A [Cross App Access pilot](https://help.okta.com/oie/en-us/Content/topics/apps/apps-cross-app-access.htm) requires compatible integrations and a validated user and resource flow. No OAuth tokens are issued or exchanged here.
 - Use only a trusted workstation with synthetic data. The [server](../scripts/ai_agents.py) binds to loopback and checks the host, origin and a per-process request token on changes. Local users can access the demo. Keep it off shared networks and never expose it through a public tunnel.
 

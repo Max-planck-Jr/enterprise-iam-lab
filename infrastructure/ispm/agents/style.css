@@ -60,3 +60,4 @@ dd{font-size:14px;margin:0;text-align:right;overflow-wrap:anywhere}
 footer{padding:22px 0;font-size:14px}
 @media(max-width:850px){.columns{grid-template-columns:1fr}nav button{padding:12px}.icon{display:none}.event{grid-template-columns:80px 1fr 1fr}}
 @media(max-width:590px){.wrap{padding-inline:14px}.intro{margin:18px 0}nav{grid-template-columns:1fr;gap:6px}nav button span:last-child{width:100%;display:flex;justify-content:space-between}nav b{font-size:14px}section,aside{padding:17px}.ask button{width:100%}.event{grid-template-columns:1fr 1fr;gap:6px}.event span:nth-child(4){grid-column:span 2}.event .tag{justify-self:start}.badge{font-size:13px}}
+#ispm{margin-bottom:18px}

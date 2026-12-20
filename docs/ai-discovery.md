@@ -117,6 +117,8 @@ Add `--crowdstrike secrets/crowdstrike-endpoints.csv secrets/crowdstrike-mcp.csv
 
 ## 5. Optional Okta registration check
 
+For per-request registration checks, linking custom agents and receiving new ISPM findings, follow [Connect NovaBank to the existing org](okta-ispm.md). This section covers only the read-only roster report.
+
 Only proceed if **Okta for AI Agents** and its registry API are available. ISPM discovery can run independently. This step queries the [Okta v2 list of registered agents](https://developer.okta.com/docs/api/secures-ai/openapi/secures-ai-workload-principals/secures-ai-workload-principals/agentregistrationv2/listaiagentsv2). It cannot enumerate unregistered shadow agents.
 
 1. Follow the [API Services setup](okta-provisioning.md#one-time-setup) using a **separate** lab service app and its own key pair. Grant just `okta.aiAgents.read` for this task and use the minimum supported admin role for that API. Verify the app has no automatic super-admin assignment. Skip this check if the required role is inappropriate. The portal OIDC client, group IDs and workforce write scopes are unnecessary.
