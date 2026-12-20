@@ -60,6 +60,22 @@ For a dedicated reader, use the [API Services setup](okta-provisioning.md#one-ti
 | `UNAVAILABLE` | A runtime check failed. The read is blocked. Check connectivity, credentials and org permissions. |
 | HTTP 403, 404 or `invalid_scope` | Confirm the org, product entitlement, role, scope and v2 API availability. An ISPM subscription alone does not establish access to this registry. The issue receiver can operate independently. |
 
+### Resolve HTTP 400 consent_required during check
+
+If the failing call is `POST /oauth2/v1/token`, Okta has not issued the reader token. The check stops before requesting the inventory. Keep the Workforce org URL. The ISPM console, portal OIDC client, registrar and webhook are separate.
+
+1. Look at `READER_CONFIG` and the last six characters of the client ID in the error. To verify the **full Client ID** privately on Windows, run the following in the project root. Only the ID is displayed.
+
+   ```powershell
+   $readerFile = if (Test-Path .\secrets\ai-okta.json) { '.\secrets\ai-okta.json' } else { '.\secrets\okta.json' }
+   (Get-Content -Raw $readerFile | ConvertFrom-Json).client_id
+   ```
+
+2. In the Workforce **Admin Console → Applications → Applications** (or **Applications and Resources → Applications**), open the intended **API Services** app and compare **General → Client ID**. If the check selected the provisioning app and you want to keep privileges separate, configure the dedicated reader above and verify its ID first.
+3. Have a Super Admin open the matching app's **Okta API Scopes** tab. Find `okta.aiAgents.read` and click **Grant** if missing. The administrator grants consent. The client itself does not need Super Admin. The check requires no `okta.aiAgents.manage` grant.
+4. Repeat `python scripts/ai_okta.py check`. Look for `REGISTRY_READ_OK`. If the scope is unavailable, confirm access to the agent registry in this org. If already granted, verify the client ID, org and failed token event under **Reports → System Log** using the request ID and time. Never share private keys or tokens.
+5. A subsequent **GET** error at the registry is a different stage. For HTTP 403, verify the service app's **Admin Roles** assignment and that the org supports this API. Check the [service app grants guide](https://developer.okta.com/docs/guides/implement-oauth-for-okta-serviceapp/main/#grant-allowed-scopes) and [list-agent permissions](https://developer.okta.com/docs/api/secures-ai/openapi/secures-ai-workload-principals/secures-ai-workload-principals/agentregistrationv2/listaiagentsv2).
+
 ## 2. Link one approved agent first
 
 Start with Finance. Use **Directory → AI Agents → Register AI agent → Register manually** in the Workforce Admin Console if your org allows custom agents. Follow [Okta's registration guide](https://help.okta.com/oie/en-us/content/topics/ai-agents/ai-agent-add-manually.htm). Choose the homegrown custom option, use the exact name **NovaBank Finance Assistant**, and assign accountable lab owners. Leave unrelated resource access unassigned. Do not use the provisioning client ID, the portal client ID or a sample agent ID as the agent ID.

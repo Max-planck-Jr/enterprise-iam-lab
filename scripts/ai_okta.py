@@ -28,6 +28,7 @@ def config(root=PRIVATE, writer=False):
     if writer and not dedicated.exists():
         raise LabError("Use a separate secrets/ai-registrar.json for staging or link a manually registered ID.")
     client = load_config(dedicated) if dedicated.exists() else workforce
+    client["settings_file"] = dedicated.name if client is not workforce else base.name
     if client["okta_org"] != workforce["okta_org"]:
         raise LabError("Agent client and Workforce provisioning must use the same Okta org.")
     if writer and client["client_id"] in (workforce["client_id"], config(root)["client_id"]):
@@ -162,6 +163,7 @@ def main():
         reader = Registry()
         print("WORKFORCE_ORG", urlsplit(reader.origin).hostname)
         if args.action == "check":
+            print("READER_CONFIG", "secrets/" + reader.client["settings_file"])
             names = reader.names()
             print("REGISTRY_READ_OK")
             for key, name in NAMES.items():

@@ -125,8 +125,12 @@ class DPoP:
                 return result
 
 
-def raise_token_error(error, scopes=SCOPES):
+def raise_token_error(error, scopes=SCOPES, *, client_id=""):
     checks = {
+        "consent_required": (
+            "Ask a Super Admin to check the matching API Services app under Okta API Scopes "
+            "and grant the missing requested scope(s): " + ", ".join(scopes) + "."
+        ),
         "invalid_client": "Check the API Services client ID, registered public-key ID, and matching private PEM.",
         "invalid_scope": "In the app’s Okta API Scopes tab, verify grants for " + ", ".join(scopes) + ".",
         "unauthorized_client": "Check that the app is enabled and supports Client Credentials with Public key/Private key.",
@@ -151,6 +155,8 @@ def raise_token_error(error, scopes=SCOPES):
     if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", request_id):
         context.append(f"Okta request ID {request_id}")
     hint = checks.get(code, "Check the base Okta org URL and look up this request in the Okta System Log.")
+    if code == "consent_required" and re.fullmatch(r"[a-zA-Z0-9_-]{9,128}", client_id):
+        context.append(f"API Services client ID ending in {client_id[-6:]}")
     details = ". ".join(context)
     raise ImportError(f"{error}. {details}. {hint}") from None
 
@@ -180,7 +186,7 @@ def request_token(config, *, signing_key=None, scopes=SCOPES):
                     nonce = error.dpop_nonce
                     continue
             if error.status in (400, 401, 403):
-                raise_token_error(error, scopes)
+                raise_token_error(error, scopes, client_id=config["client_id"])
             raise
         else:
             break

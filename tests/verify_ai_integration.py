@@ -45,6 +45,14 @@ class RegistryChecks(unittest.TestCase):
         (self.root / (name + ".json")).write_text(json.dumps(dict(
             okta_org=origin, client_id=client, key_id="example", private_key_file="demo.pem")))
 
+    def test_reader_selection(self):
+        self.assertEqual(self.reader.client["settings_file"], "okta.json")
+        self.settings("ai-okta", "dedicated-reader")
+        client = Registry(self.root).client
+        self.assertEqual(client["settings_file"], "ai-okta.json")
+        self.assertEqual(client["client_id"], "dedicated-reader")
+        self.token.assert_not_called()
+
     def test_preview_stage_link_and_repeat(self):
         self.http.side_effect = [{"data": [], "_links": {}}, {"data": [], "_links": {}},
                                  agent(status="STAGED"), agent(status="STAGED"), agent(status="STAGED")]

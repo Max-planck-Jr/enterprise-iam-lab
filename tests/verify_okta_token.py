@@ -119,6 +119,22 @@ def main():
                     assert "Okta request ID fixture-request-123" in str(error)
                 else:
                     raise AssertionError("A failed token request was accepted.")
+        headers = {"Content-Type": "application/json", "X-Okta-Request-Id": "fixture-consent"}
+        body = b'{"error":"consent_required","error_description":"private-fixture"}'
+        failure = HTTPError(endpoint, 400, "Bad Request", headers, io.BytesIO(body))
+        with patch.object(HTTP, "open", side_effect=failure) as request:
+            try:
+                okta_token.request_token(okta_token.load_config(config_path), scopes=("okta.aiAgents.read",))
+            except ImportError as error:
+                message = str(error)
+                for text in ("consent_required", "fixture-consent", "Okta API Scopes", "okta.aiAgents.read",
+                             "Super Admin", "ending in client"):
+                    assert text in message
+                for text in ("okta.aiAgents.manage", "okta.users", "private-fixture", "test-client", "base Okta org URL"):
+                    assert text not in message
+                request.assert_called_once()
+            else:
+                raise AssertionError("A missing service app grant was accepted.")
         verify_dpop(config_path, key, org, sample, scopes)
     print("Okta OAuth checks passed for RSA signing, scope validation and provisioning handoff.")
 
